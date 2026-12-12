@@ -1,0 +1,81 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+
+    <!-- ===== AMOLED black palette ===== -->
+    <SolidColorBrush x:Key="BgBrush" Color="#000000"/>
+    <SolidColorBrush x:Key="Bg2Brush" Color="#050505"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#0A0A0C"/>
+    <SolidColorBrush x:Key="Surface2Brush" Color="#111114"/>
+    <SolidColorBrush x:Key="HairlineBrush" Color="#14FFFFFF"/>
+    <SolidColorBrush x:Key="HairlineStrongBrush" Color="#2AFFFFFF"/>
+    <SolidColorBrush x:Key="HoverBrush" Color="#1AFFFFFF"/>
+
+    <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF"/>
+    <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A1A1AA"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#71717A"/>
+    <SolidColorBrush x:Key="DangerBrush" Color="#FF8A8A"/>
+
+    <!-- Accent brushes are replaced at runtime by ThemeService (always use DynamicResource). -->
+    <SolidColorBrush x:Key="AccentBrush" Color="#D8DCE6"/>
+    <SolidColorBrush x:Key="AccentSoftBrush" Color="#33D8DCE6"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#0A0A0C"/>
+
+    <!-- ===== Glass ===== -->
+    <LinearGradientBrush x:Key="GlassFillBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#D4141418" Offset="0"/>
+        <GradientStop Color="#CC08080B" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#40FFFFFF" Offset="0"/>
+        <GradientStop Color="#12FFFFFF" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="CardFillBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#0F0F12" Offset="0"/>
+        <GradientStop Color="#08080A" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ScrimTopBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#B3000000" Offset="0"/>
+        <GradientStop Color="#00000000" Offset="1"/>
+    </LinearGradientBrush>
+    <LinearGradientBrush x:Key="ScrimBottomBrush" StartPoint="0,0" EndPoint="0,1">
+        <GradientStop Color="#00000000" Offset="0"/>
+        <GradientStop Color="#B3000000" Offset="1"/>
+    </LinearGradientBrush>
+
+    <DropShadowEffect x:Key="SoftShadow" BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.55" Color="#000000"/>
+
+    <!-- ===== Typography ===== -->
+    <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>
+    <FontFamily x:Key="DisplayFont">Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI</FontFamily>
+
+    <Style x:Key="DisplayText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
+        <Setter Property="FontSize" Value="34"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+    <Style x:Key="HeadingText" TargetType="TextBlock">
+        <Setter Property="FontFamily" Value="{StaticResource DisplayFont}"/>
+        <Setter Property="FontSize" Value="19"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+    <Style x:Key="BodyText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13.5"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextPrimaryBrush}"/>
+    </Style>
+    <Style x:Key="SecondaryText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="13"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextSecondaryBrush}"/>
+        <Setter Property="TextWrapping" Value="Wrap"/>
+    </Style>
+    <Style x:Key="MutedText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="12"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+    </Style>
+    <Style x:Key="OverlineText" TargetType="TextBlock">
+        <Setter Property="FontSize" Value="11"/>
+        <Setter Property="FontWeight" Value="SemiBold"/>
+        <Setter Property="Foreground" Value="{DynamicResource TextMutedBrush}"/>
+    </Style>
+</ResourceDictionary>

@@ -1,0 +1,12 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- LibVLC wrapper. Native VLC binaries are bundled by the App project. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>VantaPlayer.Playback</RootNamespace>
+    <AssemblyName>VantaPlayer.Playback</AssemblyName>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp" Version="3.9.*" />
+    <ProjectReference Include="..\VantaPlayer.Core\VantaPlayer.Core.csproj" />
+  </ItemGroup>
+</Project>

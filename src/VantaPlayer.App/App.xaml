@@ -1,0 +1,26 @@
+<Application x:Class="VantaPlayer.Desktop.App"
+             xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+             xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+             xmlns:local="clr-namespace:VantaPlayer.Desktop"
+             ShutdownMode="OnMainWindowClose">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="Themes/Theme.xaml"/>
+                <ResourceDictionary Source="Themes/Icons.xaml"/>
+                <ResourceDictionary Source="Themes/Controls.xaml"/>
+            </ResourceDictionary.MergedDictionaries>
+
+            <!-- Converters shared by every screen (kept at application level so the player overlay can use them too) -->
+            <local:IconKeyConverter x:Key="IconKey"/>
+            <BooleanToVisibilityConverter x:Key="BoolToVis"/>
+            <local:InverseBoolToVisibilityConverter x:Key="InvBoolToVis"/>
+            <local:CountToVisibilityConverter x:Key="CountToVis"/>
+            <local:NullToVisibilityConverter x:Key="NullToVis"/>
+            <local:EqualsConverter x:Key="EqualsConv"/>
+            <local:EqualsToVisibilityConverter x:Key="EqualsVis"/>
+            <local:EqualsMultiConverter x:Key="EqualsMulti"/>
+            <local:HexToBrushConverter x:Key="HexBrush"/>
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

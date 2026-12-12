@@ -1,0 +1,4 @@
+VANTA Player - personal project.
+Copyright (c) VANTA. All rights reserved.
+This source code is private and provided for the owner's personal use.
+Third-party components keep their own licenses; see THIRD-PARTY-LICENSES.md.

@@ -1,0 +1,8 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <!-- Pure, UI-free logic: models, rules, input mapping, file helpers. Fully unit-testable. -->
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <RootNamespace>VantaPlayer.Core</RootNamespace>
+    <AssemblyName>VantaPlayer.Core</AssemblyName>
+  </PropertyGroup>
+</Project>

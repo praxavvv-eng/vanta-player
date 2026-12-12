@@ -1,0 +1,41 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>net10.0-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>VantaPlayer</AssemblyName>
+    <RootNamespace>VantaPlayer.Desktop</RootNamespace>
+    <ApplicationIcon>..\..\assets\vanta.ico</ApplicationIcon>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <Description>VANTA Player - a premium AMOLED-black video player</Description>
+    <!-- Windows x64, self-contained. Do NOT use single-file: LibVLC needs its native folders next to the exe. -->
+    <RuntimeIdentifier>win-x64</RuntimeIdentifier>
+    <PlatformTarget>x64</PlatformTarget>
+    <SelfContained>true</SelfContained>
+    <PublishSingleFile>false</PublishSingleFile>
+    <PublishReadyToRun>true</PublishReadyToRun>
+    <PublishTrimmed>false</PublishTrimmed>
+    <TieredPGO>true</TieredPGO>
+    <ServerGarbageCollector>false</ServerGarbageCollector>
+    <ConcurrentGarbageCollection>true</ConcurrentGarbageCollection>
+    <UseSystemResourceKeys>false</UseSystemResourceKeys>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.*" />
+    <!-- Native VLC engine (libvlc.dll + plugins). Copied to libvlc\win-x64 next to the exe. -->
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.*" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.*" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\VantaPlayer.Core\VantaPlayer.Core.csproj" />
+    <ProjectReference Include="..\VantaPlayer.Data\VantaPlayer.Data.csproj" />
+    <ProjectReference Include="..\VantaPlayer.Playback\VantaPlayer.Playback.csproj" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Resource Include="..\..\assets\vanta.ico" Link="Assets\vanta.ico" />
+    <None Include="..\..\THIRD-PARTY-LICENSES.md" Link="THIRD-PARTY-LICENSES.md" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+</Project>

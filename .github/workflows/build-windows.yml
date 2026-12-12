@@ -1,0 +1,93 @@
+name: Build VANTA Player (Windows)
+
+# Runs when you click "Run workflow" on the Actions tab, and after every change you commit to the main branch.
+on:
+  workflow_dispatch:
+  push:
+    branches: [ main, master ]
+    paths-ignore:
+      - '**/*.md'
+      - 'docs/**'
+      - 'LICENSE.txt'
+      - '.gitignore'
+      - '.gitattributes'
+
+# If you commit again while a build is running, the older build is cancelled (saves free minutes).
+concurrency:
+  group: vanta-build-${{ github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+env:
+  DOTNET_NOLOGO: 'true'
+  DOTNET_CLI_TELEMETRY_OPTOUT: 'true'
+  DOTNET_SKIP_FIRST_TIME_EXPERIENCE: 'true'
+
+jobs:
+  build-windows:
+    name: Build, test and package (Windows x64)
+    runs-on: windows-latest          # standard GitHub-hosted runner, included in the free plan
+    timeout-minutes: 45
+    steps:
+      - name: Get the code
+        uses: actions/checkout@v4
+
+      - name: Install .NET 10 SDK
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: |
+            nuget-${{ runner.os }}-
+
+      - name: Build, test and package
+        shell: pwsh
+        run: ./scripts/build-windows.ps1 -Configuration Release
+
+      # ---- the three downloads (files are already compressed, so no extra compression) ----
+      - name: Upload VANTA-Setup.exe
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VANTA-Setup
+          path: artifacts/VANTA-Setup.exe
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+      - name: Upload VANTA-Portable.zip
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VANTA-Portable
+          path: artifacts/VANTA-Portable.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+      - name: Upload VANTA-Project.zip
+        if: success()
+        uses: actions/upload-artifact@v4
+        with:
+          name: VANTA-Project
+          path: artifacts/VANTA-Project.zip
+          if-no-files-found: error
+          compression-level: 0
+          retention-days: 3
+
+      # ---- always keep the logs, so errors can be read even when the build fails ----
+      - name: Upload build logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: build-logs
+          path: artifacts/logs
+          if-no-files-found: ignore
+          retention-days: 3
