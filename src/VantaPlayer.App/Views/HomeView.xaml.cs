@@ -8,13 +8,22 @@ namespace VantaPlayer.Desktop.Views;
 
 public partial class HomeView : UserControl
 {
+    private void SwitchLibrary(object sender, RoutedEventArgs e)
+    {
+        bool open = CollectionView.Visibility != Visibility.Visible;
+        CollectionView.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        Landing.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
+        if (open && DataContext is HomeViewModel vm) _ = vm.RefreshAsync();
+        LibraryButton.Content = open ? "Back to Home" : "Library";
+    }
+
     public HomeView()
     {
         InitializeComponent();
         Loaded += (_, _) =>
         {
             Motion.EnterScreen(this);
-            if (DataContext is HomeViewModel vm) _ = vm.RefreshAsync();
+            if (CollectionView.IsVisible && DataContext is HomeViewModel vm) _ = vm.RefreshAsync();
         };
     }
 

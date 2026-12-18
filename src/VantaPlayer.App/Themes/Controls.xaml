@@ -42,7 +42,7 @@
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" Background="#01000000" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
-                        <Border x:Name="Hover" CornerRadius="12" Background="#22FFFFFF" Opacity="0"/>
+                        <Border x:Name="Hover" CornerRadius="8" Background="#22FFFFFF" Opacity="0"/>
                         <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -105,8 +105,8 @@
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
-                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="12"/>
-                        <Border x:Name="Hover" Background="#33FFFFFF" CornerRadius="12" Opacity="0"/>
+                        <Border Background="{DynamicResource AccentBrush}" CornerRadius="8"/>
+                        <Border x:Name="Hover" Background="#33FFFFFF" CornerRadius="8" Opacity="0"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -137,8 +137,8 @@
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
-                        <Border Background="#16FFFFFF" BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1" CornerRadius="12"/>
-                        <Border x:Name="Hover" Background="#1FFFFFFF" CornerRadius="12" Opacity="0"/>
+                        <Border Background="#16FFFFFF" BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1" CornerRadius="8"/>
+                        <Border x:Name="Hover" Background="#1FFFFFFF" CornerRadius="8" Opacity="0"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -239,8 +239,8 @@
                 <ControlTemplate TargetType="RadioButton">
                     <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
-                        <Border x:Name="Bd" Background="Transparent" CornerRadius="12"/>
-                        <Border x:Name="Hover" Background="#12FFFFFF" CornerRadius="12" Opacity="0"/>
+                        <Border x:Name="Bd" Background="Transparent" CornerRadius="8"/>
+                        <Border x:Name="Hover" Background="#12FFFFFF" CornerRadius="8" Opacity="0"/>
                         <Border x:Name="Bar" Width="3" Height="18" CornerRadius="2" HorizontalAlignment="Left" Margin="6,0,0,0"
                                 Background="{DynamicResource AccentBrush}" Opacity="0"/>
                         <ContentPresenter Margin="{TemplateBinding Padding}" VerticalAlignment="Center"/>
@@ -348,8 +348,8 @@
                 <ControlTemplate TargetType="Button">
                     <Grid x:Name="Root" RenderTransformOrigin="0.5,0.5">
                         <Grid.RenderTransform><ScaleTransform ScaleX="1" ScaleY="1"/></Grid.RenderTransform>
-                        <Border Background="{StaticResource CardFillBrush}" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1" CornerRadius="16"/>
-                        <Border x:Name="Hover" Background="#0DFFFFFF" BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1" CornerRadius="16" Opacity="0"/>
+                        <Border Background="{StaticResource CardFillBrush}" BorderBrush="{DynamicResource HairlineBrush}" BorderThickness="1" CornerRadius="10"/>
+                        <Border x:Name="Hover" Background="#0DFFFFFF" BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1" CornerRadius="10" Opacity="0"/>
                         <ContentPresenter/>
                     </Grid>
                     <ControlTemplate.Triggers>
@@ -405,11 +405,11 @@
         <Setter Property="CornerRadius" Value="20"/>
     </Style>
     <Style x:Key="GlassFlyout" TargetType="Border" BasedOn="{StaticResource GlassPanel}">
-        <Setter Property="Background" Value="#F00B0B0E"/>
+        <Setter Property="Background" Value="{StaticResource Surface2Brush}"/>
         <Setter Property="Padding" Value="14"/>
-        <Setter Property="CornerRadius" Value="18"/>
+        <Setter Property="CornerRadius" Value="12"/>
         <Setter Property="Visibility" Value="Collapsed"/>
-        <Setter Property="Effect" Value="{StaticResource SoftShadow}"/>
+
     </Style>
 
     <!-- ===== Slider (seek bar, volume, settings) ===== -->
@@ -457,7 +457,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Slider">
-                    <Grid Background="#01000000" VerticalAlignment="Center" Height="20">
+                    <Grid Background="Transparent" VerticalAlignment="Stretch">
                         <Border Height="4" CornerRadius="2" Background="#33FFFFFF" VerticalAlignment="Center"/>
                         <Track x:Name="PART_Track">
                             <Track.DecreaseRepeatButton>
@@ -600,7 +600,7 @@
                         <Popup x:Name="PART_Popup" IsOpen="{TemplateBinding IsDropDownOpen}" Placement="Bottom"
                                AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" VerticalOffset="4">
                             <Border MinWidth="{Binding ActualWidth, ElementName=Root}" MaxHeight="{TemplateBinding MaxDropDownHeight}"
-                                    Margin="0,0,20,24" Padding="4" CornerRadius="12"
+                                    Margin="0,0,20,24" Padding="4" CornerRadius="8"
                                     Background="#F00C0C10" BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1"
                                     Effect="{StaticResource SoftShadow}">
                                 <ScrollViewer>
@@ -687,7 +687,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="ContextMenu">
-                    <Border Margin="0,0,16,20" Padding="4" CornerRadius="12" Background="#F20C0C10"
+                    <Border Margin="0,0,16,20" Padding="4" CornerRadius="8" Background="#F20C0C10"
                             BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1" Effect="{StaticResource SoftShadow}">
                         <ItemsPresenter/>
                     </Border>
@@ -717,7 +717,7 @@
                         </Border>
                         <Popup x:Name="PART_Popup" Placement="Right" IsOpen="{TemplateBinding IsSubmenuOpen}"
                                AllowsTransparency="True" Focusable="False" PopupAnimation="Fade" HorizontalOffset="-4">
-                            <Border Margin="0,0,16,20" Padding="4" CornerRadius="12" Background="#F20C0C10"
+                            <Border Margin="0,0,16,20" Padding="4" CornerRadius="8" Background="#F20C0C10"
                                     BorderBrush="{DynamicResource HairlineStrongBrush}" BorderThickness="1" Effect="{StaticResource SoftShadow}">
                                 <ItemsPresenter/>
                             </Border>

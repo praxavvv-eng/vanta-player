@@ -23,7 +23,7 @@
         </Grid.RowDefinitions>
 
         <!-- ===== Custom title bar (hidden while watching: the player has its own top bar) ===== -->
-        <Grid x:Name="TitleBar" Height="44" Background="#000000"
+        <Grid x:Name="TitleBar" Height="44" Background="{StaticResource BgBrush}"
               Visibility="{Binding ShowTitleBar, Converter={StaticResource BoolToVis}}">
             <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
                 <c:VIcon Data="{StaticResource Icon.Logo}" IsFilled="True" StrokeThickness="1" Width="16" Height="16" Foreground="{DynamicResource AccentBrush}"/>

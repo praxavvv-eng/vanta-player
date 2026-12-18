@@ -2,47 +2,37 @@
                     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
 
     <!-- ===== AMOLED black palette ===== -->
-    <SolidColorBrush x:Key="BgBrush" Color="#000000"/>
-    <SolidColorBrush x:Key="Bg2Brush" Color="#050505"/>
-    <SolidColorBrush x:Key="SurfaceBrush" Color="#0A0A0C"/>
-    <SolidColorBrush x:Key="Surface2Brush" Color="#111114"/>
+    <SolidColorBrush x:Key="BgBrush" Color="#0B0B0D"/>
+    <SolidColorBrush x:Key="Bg2Brush" Color="#101012"/>
+    <SolidColorBrush x:Key="SurfaceBrush" Color="#121214"/>
+    <SolidColorBrush x:Key="Surface2Brush" Color="#1B1B1E"/>
     <SolidColorBrush x:Key="HairlineBrush" Color="#14FFFFFF"/>
     <SolidColorBrush x:Key="HairlineStrongBrush" Color="#2AFFFFFF"/>
     <SolidColorBrush x:Key="HoverBrush" Color="#1AFFFFFF"/>
 
     <SolidColorBrush x:Key="TextPrimaryBrush" Color="#FFFFFF"/>
     <SolidColorBrush x:Key="TextSecondaryBrush" Color="#A1A1AA"/>
-    <SolidColorBrush x:Key="TextMutedBrush" Color="#71717A"/>
+    <SolidColorBrush x:Key="TextMutedBrush" Color="#97979F"/>
     <SolidColorBrush x:Key="DangerBrush" Color="#FF8A8A"/>
 
     <!-- Accent brushes are replaced at runtime by ThemeService (always use DynamicResource). -->
     <SolidColorBrush x:Key="AccentBrush" Color="#D8DCE6"/>
     <SolidColorBrush x:Key="AccentSoftBrush" Color="#33D8DCE6"/>
-    <SolidColorBrush x:Key="OnAccentBrush" Color="#0A0A0C"/>
+    <SolidColorBrush x:Key="OnAccentBrush" Color="#121214"/>
 
-    <!-- ===== Glass ===== -->
-    <LinearGradientBrush x:Key="GlassFillBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#D4141418" Offset="0"/>
-        <GradientStop Color="#CC08080B" Offset="1"/>
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="GlassBorderBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#40FFFFFF" Offset="0"/>
-        <GradientStop Color="#12FFFFFF" Offset="1"/>
-    </LinearGradientBrush>
-    <LinearGradientBrush x:Key="CardFillBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#0F0F12" Offset="0"/>
-        <GradientStop Color="#08080A" Offset="1"/>
-    </LinearGradientBrush>
+    <SolidColorBrush x:Key="GlassFillBrush" Color="#19191D"/>
+    <SolidColorBrush x:Key="GlassBorderBrush" Color="#333339"/>
+    <SolidColorBrush x:Key="CardFillBrush" Color="#161619"/>
     <LinearGradientBrush x:Key="ScrimTopBrush" StartPoint="0,0" EndPoint="0,1">
         <GradientStop Color="#B3000000" Offset="0"/>
-        <GradientStop Color="#00000000" Offset="1"/>
+        <GradientStop Color="#0B0B0D00" Offset="1"/>
     </LinearGradientBrush>
     <LinearGradientBrush x:Key="ScrimBottomBrush" StartPoint="0,0" EndPoint="0,1">
-        <GradientStop Color="#00000000" Offset="0"/>
+        <GradientStop Color="#0B0B0D00" Offset="0"/>
         <GradientStop Color="#B3000000" Offset="1"/>
     </LinearGradientBrush>
 
-    <DropShadowEffect x:Key="SoftShadow" BlurRadius="28" ShadowDepth="6" Direction="270" Opacity="0.55" Color="#000000"/>
+    <DropShadowEffect x:Key="SoftShadow" BlurRadius="10" ShadowDepth="6" Direction="270" Opacity="0.55" Color="#0B0B0D"/>
 
     <!-- ===== Typography ===== -->
     <FontFamily x:Key="UiFont">Segoe UI Variable Text, Segoe UI</FontFamily>

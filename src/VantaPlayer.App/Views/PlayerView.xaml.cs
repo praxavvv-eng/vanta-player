@@ -232,7 +232,7 @@ public partial class PlayerView : UserControl
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 FlashPlayState();
-                if (!_vm!.IsPlaying) { EndPress(false); ShowControls(); }
+                if (!_vm!.IsPlaying) { if (_holdFired) EndPress(false); ShowControls(); }
                 break;
             case nameof(PlayerViewModel.HasError):
                 if (_vm!.HasError) ShowControls();

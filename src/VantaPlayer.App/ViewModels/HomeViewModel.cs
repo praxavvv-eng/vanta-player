@@ -44,7 +44,7 @@ public sealed class HomeViewModel : ViewModelBase
         _sortMode = settings.Current.LibrarySort == "Date" ? "Date" : "Name";
 
         _searchTimer.Tick += (_, _) => { _searchTimer.Stop(); _ = RefreshAsync(); };
-        _nav.Changed += s => { if (s == Screen.Home) _ = RefreshAsync(); };
+
 
         OpenVideoCommand = new AsyncRelayCommand(() => Opener.PromptOpenFilesAsync());
         OpenFolderCommand = new AsyncRelayCommand(() => Opener.PromptOpenFolderAsync());
@@ -61,7 +61,6 @@ public sealed class HomeViewModel : ViewModelBase
         SelectPlaylistCommand = new RelayCommand(p => { if (p is PlaylistInfo pl) SelectedPlaylist = pl; });
         LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync, () => CanLoadMore);
 
-        _ = RefreshAsync();
     }
 
     public MediaOpener Opener { get; }
