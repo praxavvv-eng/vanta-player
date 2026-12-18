@@ -278,17 +278,35 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
     }
 
     if ($inCI) {
-        $player = Start-Process (Join-Path $publish 'VantaPlayer.exe') -PassThru
-        try {
-            Start-Sleep -Seconds 8
-            $player.Refresh()
-            if ($player.HasExited -or !$player.Responding -or !$player.MainWindowHandle.ToInt64()) { throw 'VANTA launch failed' }
-        } finally {
-            if (!$player.HasExited) {
-                [void]$player.CloseMainWindow()
-                if (!$player.WaitForExit(10000)) { $player.Kill(); throw 'VANTA exit timeout' }
+        # Run only on the disposable Windows runner, never over an existing user install.
+        $check = Join-Path $stage 'installed'
+        $setup = Start-Process $setupExe -ArgumentList "/VERYSILENT /CURRENTUSER /NOICONS /NORESTART /TASKS=`"`" /DIR=`"$check`"" -PassThru -Wait
+        if ($setup.ExitCode) { throw "Installer failed with $($setup.ExitCode)" }
+        $extracted = Join-Path $stage 'extracted'
+        [IO.Compression.ZipFile]::ExtractToDirectory($portableZip, $extracted)
+        foreach ($folder in @($check, (Join-Path $extracted 'VANTA-Portable'))) {
+            foreach ($dep in @('VantaPlayer.exe','coreclr.dll','libvlc/win-x64/libvlc.dll','e_sqlite3.dll')) {
+                $original = (Get-FileHash (Join-Path $publish $dep)).Hash
+                if ((Get-FileHash (Join-Path $folder $dep)).Hash -ne $original) { throw "Mismatch in $dep" }
+            }
+            $player = Start-Process (Join-Path $folder 'VantaPlayer.exe') -PassThru
+            try {
+                for ($n=0; $n -lt 45; $n++) {
+                    Start-Sleep -Seconds 1
+                    $player.Refresh()
+                    if ($player.HasExited) { throw 'Unexpected exit' }
+                    if ($player.MainWindowHandle.ToInt64() -and $player.Responding -and $n -ge 7) { break }
+                }
+                if ($n -ge 45) { throw 'VANTA launch failed' }
+            } finally {
+                if (!$player.HasExited) {
+                    [void]$player.CloseMainWindow()
+                    if (!$player.WaitForExit(45000)) { $player.Kill(); throw 'VANTA exit timeout' }
+                }
             }
         }
+        $remove = Start-Process (Join-Path $check 'unins000.exe') -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+        if ($remove.ExitCode) { throw 'Uninstall failed' }
     }
     # ---- source zip (no bin/obj/artifacts)
     $srcStage = Join-Path $stage 'VantaPlayer'

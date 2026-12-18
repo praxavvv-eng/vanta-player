@@ -250,6 +250,7 @@ public sealed class VlcEngine : IDisposable
         {
             try
             {
+                if (serial != Volatile.Read(ref _openSerial)) return;
                 using var media = new Media(lib, path, FromType.FromPath);
                 if (startMs > 1000)
                     media.AddOption(":start-time=" + (startMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture));
@@ -318,7 +319,11 @@ public sealed class VlcEngine : IDisposable
         set
         {
             long ms = Math.Max(0, value);
-            _queue.Post(p => p.Time = ms);
+            int serial = Volatile.Read(ref _openSerial);
+            _queue.Post(p =>
+            {
+                if (serial == Volatile.Read(ref _openSerial) && p.IsSeekable) p.Time = ms;
+            });
         }
     }
 

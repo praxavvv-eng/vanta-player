@@ -15,7 +15,10 @@ using VantaPlayer.Playback;
 
 namespace VantaPlayer.Desktop.ViewModels;
 
-public sealed record Option<T>(T Value, string Label);
+public sealed record Option<T>(T Value, string Label)
+{
+    public override string ToString() => Label;
+}
 
 public sealed class ShortcutRow : ViewModelBase
 {
@@ -128,11 +131,11 @@ public sealed class SettingsViewModel : ViewModelBase
     private void GoBack() => _nav.GoTo(_nav.Previous == Screen.Player && _player.HasMedia ? Screen.Player : Screen.Home);
 
     /// <summary>Called when the Settings screen opens: fills lists that need the playback engine.</summary>
-    public void OnShown()
+    public async void OnShown()
     {
         try
         {
-            if (!_engine.IsInitialized) _engine.Initialize(EngineConfig.FromSettings(S));
+            if (!_engine.IsInitialized) await _engine.InitializeAsync(EngineConfig.FromSettings(S));
             if (!_engine.IsInitialized) return;
 
             if (AudioDevices.Count <= 1)

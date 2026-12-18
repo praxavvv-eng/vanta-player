@@ -71,7 +71,7 @@ public partial class PlayerView : UserControl
         Overlay.Drop += Overlay_Drop;
 
         // Own the entire pointer sequence. The WPF Thumb never captures or pages.
-        SeekSlider.PreviewMouseLeftButtonDown += (_, e) =>
+        SeekSlider.AddHandler(UIElement.PreviewMouseLeftButtonDownEvent, new MouseButtonEventHandler((_, e) =>
         {
             e.Handled = true;
             if (_vm == null || !_vm.Timeline.Begin(_vm.DurationMs, _vm.CanSeek)) return;
@@ -81,14 +81,14 @@ public partial class PlayerView : UserControl
             if (!SeekSlider.CaptureMouse()) { CancelScrub(); return; }
             ShowControls();
             PreviewAt(e.GetPosition(SeekSlider).X);
-        };
+        }), true);
         SeekSlider.PreviewMouseMove += (_, e) =>
         {
             double x = e.GetPosition(SeekSlider).X;
             if (_scrubbing) PreviewAt(x);
             else if (_vm != null) SeekSlider.ToolTip = TimeFormat.Format(Timeline.At(x, SeekSlider.ActualWidth, _vm.DurationMs));
         };
-        SeekSlider.PreviewMouseLeftButtonUp += (_, e) =>
+        SeekSlider.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, e) =>
         {
             e.Handled = true;
             if (!_scrubbing || _vm == null) return;
@@ -97,7 +97,7 @@ public partial class PlayerView : UserControl
             SeekSlider.ReleaseMouseCapture();
             if (ms.HasValue) _vm.SeekTo(ms.Value);
             Ping();
-        };
+        }), true);
         SeekSlider.LostMouseCapture += (_, _) => CancelScrub();
 
         // Top bar: drag the window, double-click to maximise
@@ -115,19 +115,30 @@ public partial class PlayerView : UserControl
 
     private void BindViewModel(PlayerViewModel? vm)
     {
-        if (_vm != null) _vm.PropertyChanged -= OnVmPropertyChanged;
+        if (_vm != null)
+        {
+            CancelScrub();
+            EndPress(false);
+            _vm.PropertyChanged -= OnVmPropertyChanged;
+        }
         _vm = vm;
         // Content hosted inside the VideoView overlay doesn't inherit our DataContext, so set it explicitly.
         Overlay.DataContext = vm;
         if (vm != null) vm.PropertyChanged += OnVmPropertyChanged;
     }
 
-    private void OnLoaded(object sender, RoutedEventArgs e)
+    private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_vm == null) return;
         _attached = true;
 
-        bool engineOk = _vm.PrepareEngine();
+        var owner = _vm;
+        if (!owner.Engine.IsInitialized)
+        {
+            await owner.Engine.InitializeAsync(VantaPlayer.Playback.EngineConfig.FromSettings(_settings.Current));
+            if (!_attached || _vm != owner) return;
+        }
+        bool engineOk = owner.PrepareEngine();
         if (engineOk)
         {
             try { Video.MediaPlayer = _vm.Engine.MediaPlayer; }
@@ -149,7 +160,7 @@ public partial class PlayerView : UserControl
         Overlay.Focus();
 
         // Give the native surface a moment to get its window handle before starting playback.
-        Dispatcher.BeginInvoke(() => { if (_attached) _vm?.OnViewReady(); }, DispatcherPriority.Background);
+        _ = Dispatcher.BeginInvoke(() => { if (_attached) _vm?.OnViewReady(); }, DispatcherPriority.Background);
         Motion.EnterScreen(this);
     }
 
@@ -344,6 +355,7 @@ public partial class PlayerView : UserControl
     private void Overlay_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         var p = e.GetPosition(Overlay);
+        if (e.LeftButton == MouseButtonState.Pressed && !_scrubbing) return;
         // Ignore tiny jitter and synthetic moves caused by layout changes.
         if (!Timeline.Reveal(_pressing, _holdFired, p.X - _lastMouse.X, p.Y - _lastMouse.Y)) return;
         _lastMouse = p;
