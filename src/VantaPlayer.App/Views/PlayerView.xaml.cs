@@ -1,3 +1,4 @@
+using VantaPlayer.Core.Services;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Controls;
@@ -69,14 +70,35 @@ public partial class PlayerView : UserControl
         Overlay.DragOver += (_, e) => { e.Effects = DragDropEffects.Copy; e.Handled = true; };
         Overlay.Drop += Overlay_Drop;
 
-        // Seek bar
-        SeekSlider.PreviewMouseLeftButtonDown += (_, _) => { _scrubbing = true; if (_vm != null) _vm.IsScrubbing = true; };
-        SeekSlider.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, _) => FinishScrub()), true);
-        SeekSlider.LostMouseCapture += (_, _) => FinishScrub();
-        SeekSlider.ValueChanged += (_, e) =>
+        // Own the entire pointer sequence. The WPF Thumb never captures or pages.
+        SeekSlider.PreviewMouseLeftButtonDown += (_, e) =>
         {
-            if (_scrubbing && _vm != null) _vm.PreviewScrub((long)e.NewValue);
+            e.Handled = true;
+            if (_vm == null || !_vm.Timeline.Begin(_vm.DurationMs, _vm.CanSeek)) return;
+            _clickTimer.Stop();
+            EndPress(false);
+            _scrubbing = _vm.IsScrubbing = true;
+            if (!SeekSlider.CaptureMouse()) { CancelScrub(); return; }
+            ShowControls();
+            PreviewAt(e.GetPosition(SeekSlider).X);
         };
+        SeekSlider.PreviewMouseMove += (_, e) =>
+        {
+            double x = e.GetPosition(SeekSlider).X;
+            if (_scrubbing) PreviewAt(x);
+            else if (_vm != null) SeekSlider.ToolTip = TimeFormat.Format(Timeline.At(x, SeekSlider.ActualWidth, _vm.DurationMs));
+        };
+        SeekSlider.PreviewMouseLeftButtonUp += (_, e) =>
+        {
+            e.Handled = true;
+            if (!_scrubbing || _vm == null) return;
+            var ms = _vm.Timeline.Finish(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth);
+            _scrubbing = _vm.IsScrubbing = false;
+            SeekSlider.ReleaseMouseCapture();
+            if (ms.HasValue) _vm.SeekTo(ms.Value);
+            Ping();
+        };
+        SeekSlider.LostMouseCapture += (_, _) => CancelScrub();
 
         // Top bar: drag the window, double-click to maximise
         TopBar.MouseLeftButtonDown += (_, e) =>
@@ -133,6 +155,8 @@ public partial class PlayerView : UserControl
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
+        CancelScrub();
+        EndPress(false);
         _attached = false;
         _hideTimer.Stop();
         _holdTimer.Stop();
@@ -158,6 +182,8 @@ public partial class PlayerView : UserControl
         {
             if (WindowService.IsAppActive()) return;
             EndPress(false);
+            CancelScrub();
+            _clickTimer.Stop();
             _vm?.OnFocusLost();
         }, DispatcherPriority.Background);
     }
@@ -183,6 +209,12 @@ public partial class PlayerView : UserControl
     {
         switch (e.PropertyName)
         {
+            case nameof(PlayerViewModel.CurrentPath):
+            case nameof(PlayerViewModel.IsFullscreen):
+                CancelScrub();
+                EndPress(false);
+                _clickTimer.Stop();
+                break;
             case nameof(PlayerViewModel.PositionMs):
             case nameof(PlayerViewModel.DurationMs):
                 SyncSlider();
@@ -200,7 +232,7 @@ public partial class PlayerView : UserControl
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 FlashPlayState();
-                if (!_vm!.IsPlaying) ShowControls();
+                if (!_vm!.IsPlaying) { EndPress(false); ShowControls(); }
                 break;
             case nameof(PlayerViewModel.HasError):
                 if (_vm!.HasError) ShowControls();
@@ -219,13 +251,26 @@ public partial class PlayerView : UserControl
         if (!_scrubbing) SeekSlider.Value = Math.Min(max, _vm.PositionMs);
     }
 
-    private void FinishScrub()
+    private void PreviewAt(double x)
+    {
+        if (_vm == null) return;
+        long ms = _vm.Timeline.Preview(x, SeekSlider.ActualWidth);
+        SeekSlider.Value = ms;
+        _vm.PreviewScrub(ms);
+    }
+
+    private void CancelScrub()
     {
         if (!_scrubbing) return;
         _scrubbing = false;
-        if (_vm == null) return;
-        _vm.IsScrubbing = false;
-        _vm.SeekTo((long)SeekSlider.Value);
+        if (_vm != null)
+        {
+            _vm.Timeline.Reset();
+            _vm.IsScrubbing = false;
+            _vm.PreviewScrub(_vm.PositionMs);
+        }
+        SeekSlider.ReleaseMouseCapture();
+        SyncSlider();
     }
 
     private void UpdateFlyouts(bool animate)
@@ -291,7 +336,7 @@ public partial class PlayerView : UserControl
     {
         if (_vm == null || !_controlsVisible) return;
         bool keepVisible = !_vm.IsPlaying || _vm.IsAudioOnly || _vm.HasError || !string.IsNullOrEmpty(_vm.ActiveFlyout)
-                           || _scrubbing || BottomPanel.IsMouseOver || TopBar.IsMouseOver;
+                           || ControlsLayer.IsKeyboardFocusWithin || _scrubbing || BottomPanel.IsMouseOver || TopBar.IsMouseOver;
         if (keepVisible) { Ping(); return; }
         if ((DateTime.UtcNow - _lastActivity).TotalSeconds >= _settings.Current.AutoHideSeconds) HideControls();
     }
@@ -300,7 +345,7 @@ public partial class PlayerView : UserControl
     {
         var p = e.GetPosition(Overlay);
         // Ignore tiny jitter and synthetic moves caused by layout changes.
-        if (Math.Abs(p.X - _lastMouse.X) < 2 && Math.Abs(p.Y - _lastMouse.Y) < 2) return;
+        if (!Timeline.Reveal(_pressing, _holdFired, p.X - _lastMouse.X, p.Y - _lastMouse.Y)) return;
         _lastMouse = p;
         ShowControls();
     }
@@ -310,7 +355,7 @@ public partial class PlayerView : UserControl
     private void Surface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_vm == null) return;
-        ShowControls();
+        _lastMouse = e.GetPosition(Overlay);
         Overlay.Focus();
 
         if (!string.IsNullOrEmpty(_vm.ActiveFlyout))
@@ -320,7 +365,7 @@ public partial class PlayerView : UserControl
             _ignoreUp = true;
             return;
         }
-        if (e.ClickCount >= 2)
+        if (e.ClickCount >= 2 && _clickTimer.IsEnabled)
         {
             _clickTimer.Stop();
             _ignoreUp = true;
@@ -328,10 +373,11 @@ public partial class PlayerView : UserControl
             return;
         }
 
+        _clickTimer.Stop();
         _pressing = true;
         _holdFired = false;
         _ignoreUp = false;
-        Surface.CaptureMouse();
+        if (!Surface.CaptureMouse()) { _pressing = false; return; }
         _holdTimer.Stop();
         _holdTimer.Interval = TimeSpan.FromMilliseconds(Math.Clamp(_settings.Current.HoldThresholdMs, 120, 800));
         _holdTimer.Start();
@@ -360,6 +406,7 @@ public partial class PlayerView : UserControl
         _holdTimer.Stop();
         _holdWatchdog.Stop();
         bool wasPressing = _pressing;
+        if (wasPressing) _lastMouse = Mouse.GetPosition(Overlay);
         _pressing = false;
         if (Surface.IsMouseCaptured) Surface.ReleaseMouseCapture();
 

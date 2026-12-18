@@ -39,6 +39,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private bool _wasPlayingBeforeLeave;
     private bool _externalSubsLoaded;
     private long _pendingTime;
+    public Timeline Timeline { get; } = new();
+    public bool CanSeek => DurationMs > 0 && _engine.MediaPlayer?.IsSeekable == true;
     private int _timeQueued;
     private int _viewW, _viewH;
     private bool _disposed;
@@ -425,6 +427,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         SaveProgress(false);            // remember where the previous video stopped
         ResetPerMediaState();
 
+        Timeline.Reset();
+        IsScrubbing = false;
         CurrentPath = path;
         Title = Path.GetFileNameWithoutExtension(path);
         IsAudioOnly = MediaFileTypes.IsAudio(path);
@@ -527,13 +531,15 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void OnEngineTime(long ms)
     {
-        _pendingTime = ms;
+        Interlocked.Exchange(ref _pendingTime, ms);
         if (Interlocked.Exchange(ref _timeQueued, 1) != 0) return;
         UiDispatcher.BeginInvoke(() =>
         {
             Interlocked.Exchange(ref _timeQueued, 0);
             if (_disposed || IsScrubbing) return;
-            PositionMs = _pendingTime;
+            long time = Interlocked.Read(ref _pendingTime);
+            if (!Timeline.Accept(time, Environment.TickCount64)) return;
+            PositionMs = time;
             UpdateTimeTexts();
         }, DispatcherPriority.Background);
     }
@@ -659,6 +665,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
         long max = DurationMs > 0 ? DurationMs : long.MaxValue;
         ms = Math.Clamp(ms, 0, max);
+        Timeline.Commit(ms, Environment.TickCount64);
         _engine.TimeMs = ms;
         PositionMs = ms;
         UpdateTimeTexts();
