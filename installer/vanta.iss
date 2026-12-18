@@ -21,11 +21,11 @@ OutputBaseFilename=VANTA-Setup
 SetupIconFile=..\assets\vanta.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
-Compression=lzma2/max
+Compression=lzma2/fast
 SolidCompression=yes
 WizardStyle=modern
-ArchitecturesAllowed=x64
-ArchitecturesInstallIn64BitMode=x64
+ArchitecturesAllowed=x64compatible
+ArchitecturesInstallIn64BitMode=x64compatible
 ; Installs for the current user by default (no administrator prompt). The folder stays writable,
 ; which lets the video engine keep its plugin cache. The wizard offers "all users" if wanted.
 PrivilegesRequired=lowest

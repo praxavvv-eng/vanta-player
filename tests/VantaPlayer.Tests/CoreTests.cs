@@ -172,6 +172,15 @@ public class TrackNameFormatterTests
 public class HoldSpeedStateTests
 {
     [Fact]
+    public void DefaultBoostPreservesSavedRate()
+    {
+        Assert.Equal(2d, new AppSettings().HoldSpeed);
+        Assert.Equal(1.5d, System.Text.Json.JsonSerializer.Deserialize<AppSettings>("""{"HoldSpeed":1.5}""")!.HoldSpeed);
+        var state = new HoldSpeedState();
+        Assert.Equal(2f, state.Activate(1.25f, 2f));
+        Assert.Equal(1.25f, state.Release());
+    }
+    [Fact]
     public void Release_Restores_Original_Speed()
     {
         var s = new HoldSpeedState();

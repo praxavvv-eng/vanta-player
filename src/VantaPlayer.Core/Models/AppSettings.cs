@@ -18,7 +18,7 @@ public sealed class AppSettings
 
     // ---- Hold to speed ----
     public bool HoldToSpeedEnabled { get; set; } = true;
-    public double HoldSpeed { get; set; } = 1.5;
+    public double HoldSpeed { get; set; } = 2.0;
     public int HoldThresholdMs { get; set; } = 220;
 
     // ---- Subtitles ----

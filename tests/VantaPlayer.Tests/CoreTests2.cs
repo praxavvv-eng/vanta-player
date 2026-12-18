@@ -425,20 +425,21 @@ public class LoadSequencerTests
     {
         var s = new LoadSequencer();
         var applied = new List<int>();
+        var ready = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
         var tasks = new List<Task>();
         for (int i = 0; i < 10; i++)
         {
             int n = i;
+            int token = s.Begin();
             tasks.Add(Task.Run(async () =>
             {
-                int token = s.Begin();
-                await Task.Delay(30 - n * 2);               // earlier requests finish LATER
+                await ready.Task;
                 if (s.IsCurrent(token)) lock (applied) applied.Add(n);
             }));
-            await Task.Delay(1);
         }
+        ready.SetResult();
         await Task.WhenAll(tasks);
-        Assert.Equal(1, applied.Count);
+        Assert.Single(applied);
         Assert.Equal(9, applied[0]);
     }
 }

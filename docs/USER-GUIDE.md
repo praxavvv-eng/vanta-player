@@ -13,7 +13,7 @@ MP3, FLAC, WAV, AAC, AC3/EAC3, DTS, OGG, OPUS, M4A and MKA play on their own wit
 ## Controls
 Move the mouse to show the controls; they hide after about 2 seconds while playing.
 * Click the picture: play / pause. Double-click: fullscreen.
-* **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 1.5x). Release to return to normal speed.
+* **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 2×). Release to return to normal speed.
 * Mouse wheel: volume.
 * Bottom bar: timeline, volume, previous / back 10 s / play / forward 10 s / next, subtitles, audio, speed, display mode, more, fullscreen.
 

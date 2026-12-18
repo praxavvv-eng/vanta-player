@@ -203,7 +203,7 @@ try {
 
     # ---- publish
     [void](Invoke-Native 'Publish win-x64 (self-contained)' 'publish' {
-        dotnet publish $app -c $Configuration -r win-x64 --self-contained true -o $publish `
+        dotnet publish $app --no-restore -c $Configuration -r win-x64 --self-contained true -o $publish `
             -p:PublishSingleFile=false -p:DebugType=none -p:DebugSymbols=false --nologo -v minimal
     })
     Set-Stage 'Publish' 'passed' 'self-contained win-x64'
@@ -264,7 +264,7 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
         Set-Stage 'Installer' 'skipped' 'skipped on request (local build only)'
     }
     else {
-        $isccCandidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")
+        $isccCandidates = @($env:VANTA_ISCC, "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")
         $iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
         if (-not $iscc) {
             [void](Invoke-Native 'Install Inno Setup' 'inno-install' { choco install innosetup -y --no-progress })
@@ -277,6 +277,19 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
         })
     }
 
+    if ($inCI) {
+        $player = Start-Process (Join-Path $publish 'VantaPlayer.exe') -PassThru
+        try {
+            Start-Sleep -Seconds 8
+            $player.Refresh()
+            if ($player.HasExited -or !$player.Responding -or !$player.MainWindowHandle.ToInt64()) { throw 'VANTA launch failed' }
+        } finally {
+            if (!$player.HasExited) {
+                [void]$player.CloseMainWindow()
+                if (!$player.WaitForExit(10000)) { $player.Kill(); throw 'VANTA exit timeout' }
+            }
+        }
+    }
     # ---- source zip (no bin/obj/artifacts)
     $srcStage = Join-Path $stage 'VantaPlayer'
     $exclude = @('bin', 'obj', 'artifacts', '.git', '.vs', 'TestResults', 'node_modules')

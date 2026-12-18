@@ -22,10 +22,10 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.*" />
+    <PackageReference Include="LibVLCSharp.WPF" Version="3.9.7.1" />
     <!-- Native VLC engine (libvlc.dll + plugins). Copied to libvlc\win-x64 next to the exe. -->
-    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.*" />
-    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.*" />
+    <PackageReference Include="VideoLAN.LibVLC.Windows" Version="3.0.24" />
+    <PackageReference Include="Microsoft.Extensions.DependencyInjection" Version="10.0.16" />
   </ItemGroup>
 
   <ItemGroup>

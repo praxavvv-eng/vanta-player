@@ -174,6 +174,7 @@ public partial class MainWindow : Window, IWindowHost
     public void SetFullscreen(bool on)
     {
         if (on == _isFullscreen) return;
+        _vm.Player.EndHold();
         try
         {
             var hwnd = new WindowInteropHelper(this).Handle;

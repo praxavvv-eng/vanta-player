@@ -177,7 +177,7 @@ public class DatabaseTests : DatabaseTestBase
     public void Missing_Settings_Give_Defaults()
     {
         using var db = SqliteDatabase.Open(DbPath);
-        Assert.Equal(1.5, new SettingsRepository(db).Load().HoldSpeed);
+        Assert.Equal(2.0, new SettingsRepository(db).Load().HoldSpeed);
     }
 
     [Fact]

@@ -96,7 +96,7 @@ public sealed class LibraryRepository
         // Natural order: "Episode 2" before "Episode 10". The id tie-breaker keeps pages stable.
         var order = sort == "Date"
             ? "COALESCE(last_played_utc, added_utc) DESC, id DESC"
-            : "title COLLATE NATURAL ASC, id ASC";
+            : "title COLLATE [NATURAL] ASC, id ASC";
 
         var filter = where;
         var args = new List<(string, object?)>();

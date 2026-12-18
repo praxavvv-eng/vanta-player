@@ -106,6 +106,18 @@ public sealed class SqliteDatabase : IDisposable
         var dir = Path.GetDirectoryName(path);
         if (!string.IsNullOrEmpty(dir)) Directory.CreateDirectory(dir);
 
+        // SQLite can remove orphaned sidecars even when the main file is invalid.
+        if (File.Exists(path))
+        {
+            using var input = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+            if (input.Length >= 16)
+            {
+                Span<byte> header = stackalloc byte[16];
+                input.ReadExactly(header);
+                if (!header.SequenceEqual("SQLite format 3\0"u8))
+                    throw new DatabaseCorruptException("Invalid SQLite file header");
+            }
+        }
         var conn = OpenAndCheck(path, busyTimeoutSeconds);
         try
         {

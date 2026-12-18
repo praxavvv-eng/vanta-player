@@ -3,8 +3,10 @@ name: Build VANTA Player (Windows)
 # Runs when you click "Run workflow" on the Actions tab, and after every change you commit to the main branch.
 on:
   workflow_dispatch:
+  pull_request:
   push:
-    branches: [ main, master ]
+    branches: [ main, master, 'dev/**' ]
+    tags: [ 'v*' ]
     paths-ignore:
       - '**/*.md'
       - 'docs/**'
@@ -48,6 +50,12 @@ jobs:
         with:
           dotnet-version: '10.0.x'
 
+      - name: Verify SDK and locked dependencies
+        shell: pwsh
+        run: |
+          dotnet --info
+          if ((dotnet --version) -notmatch '^10[.]') { throw 'Expected .NET 10' }
+          dotnet restore --locked-mode
       - name: Cache NuGet packages
         uses: actions/cache@v4
         with:
@@ -61,6 +69,15 @@ jobs:
         shell: pwsh
         run: ./scripts/build-windows.ps1 -Configuration Release
 
+      - name: Calculate checksums
+        shell: pwsh
+        run: |
+          Set-Location artifacts
+          Get-FileHash VANTA-*.* | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt -Encoding ascii
+      - uses: actions/upload-artifact@v4
+        with:
+          name: checksums
+          path: artifacts/SHA256SUMS.txt
       # ---- the three downloads: only uploaded when every step above succeeded ----
       - name: Upload VANTA-Setup.exe
         if: success()
@@ -111,3 +128,18 @@ jobs:
           path: artifacts/lockfiles
           if-no-files-found: ignore
           retention-days: 14
+
+  release:
+    needs: build-windows
+    if: startsWith(github.ref, 'refs/tags/v')
+    runs-on: windows-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          merge-multiple: true
+      - shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag --generate-notes VANTA-Setup.exe VANTA-Portable.zip VANTA-Project.zip SHA256SUMS.txt

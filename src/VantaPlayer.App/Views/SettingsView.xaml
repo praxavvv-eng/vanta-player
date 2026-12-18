@@ -209,7 +209,7 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
-                                <TextBlock Text="Hold speed" FontSize="14" FontWeight="SemiBold"/>
+                                <TextBlock Text="Hold speed (default 2×)" FontSize="14" FontWeight="SemiBold"/>
                                 <TextBlock Text="Speed while holding. Normal speed returns as soon as you let go." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                             </StackPanel>
                             <ContentControl Grid.Column="1" VerticalAlignment="Center">

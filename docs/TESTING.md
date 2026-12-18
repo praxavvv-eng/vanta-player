@@ -25,7 +25,7 @@ Status key: `[ ]` not yet tested by anyone, `[x]` works, `[!]` problem.
 
 ## Speed
 - [ ] Speed menu presets work; [ and ] change speed; 0 resets; audio pitch stays natural
-- [ ] **Press and hold** the mouse on the picture: after ~0.2 s it shows 1.5x; release returns to normal
+- [ ] **Press and hold** the mouse on the picture: after ~0.2 s it shows 2×; release returns to normal
 - [ ] Same with a laptop touchpad (click and hold the pad)
 - [ ] Alt+Tab away while holding: speed returns to normal
 - [ ] Switching video / pausing while holding: never stuck fast

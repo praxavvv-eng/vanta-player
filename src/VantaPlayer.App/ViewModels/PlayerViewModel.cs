@@ -711,20 +711,28 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Starts the temporary boost. Returns false when the feature is off or nothing is playing.</summary>
+    private int _holdGeneration;
     public bool BeginHold()
     {
         var s = _settings.Current;
         if (!s.HoldToSpeedEnabled || State != PlaybackState.Playing || HasError) return false;
         float target = _hold.Activate(Speed, PlaybackSpeeds.Clamp((float)s.HoldSpeed));
-        _engine.SetRate(target);
-        HoldSpeedText = PlaybackSpeeds.Format(target);
-        HoldIndicatorVisible = true;
+        int generation = ++_holdGeneration;
+        var dispatcher = Dispatcher.CurrentDispatcher;
+        _engine.SetRate(target, ok => dispatcher.InvokeAsync(() =>
+        {
+            if (generation != _holdGeneration || !_hold.IsActive) return;
+            if (!ok) { EndHold(); Toast("Speed change unavailable"); return; }
+            HoldSpeedText = PlaybackSpeeds.Format(target).Replace("x", "×");
+            HoldIndicatorVisible = true;
+        }));
         return true;
     }
 
     /// <summary>Always safe to call: restores the previous speed if (and only if) a boost is active.</summary>
     public void EndHold()
     {
+        ++_holdGeneration;
         var restore = _hold.Release();
         if (restore.HasValue) _engine.SetRate(restore.Value);
         if (HoldIndicatorVisible) HoldIndicatorVisible = false;

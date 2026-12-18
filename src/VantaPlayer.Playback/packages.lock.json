@@ -1,0 +1,16 @@
+{
+  "version": 1,
+  "dependencies": {
+    "net10.0": {
+      "LibVLCSharp": {
+        "type": "Direct",
+        "requested": "[3.9.7.1, )",
+        "resolved": "3.9.7.1",
+        "contentHash": "pkntybICe0d8d6QUksQxRoqEUaIItyVe36CY+L5vrj5XD4aAcb0e8gHe5BLNMZH+uIsSgaeiki5DdNmhjvLo9Q=="
+      },
+      "vantaplayer.core": {
+        "type": "Project"
+      }
+    }
+  }
+}

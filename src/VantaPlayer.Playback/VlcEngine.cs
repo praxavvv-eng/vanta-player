@@ -325,7 +325,15 @@ public sealed class VlcEngine : IDisposable
     public long LengthMs => MediaPlayer?.Length ?? 0;
 
     public float Rate => MediaPlayer?.Rate ?? 1f;
-    public void SetRate(float rate) => _queue.Post(p => p.SetRate(rate));
+    public void SetRate(float rate, Action<bool>? completed = null)
+    {
+        if (!_queue.Post(p =>
+        {
+            bool accepted = false;
+            try { accepted = p.SetRate(rate) == 0 && Math.Abs(p.Rate - rate) < 0.01f; }
+            finally { completed?.Invoke(accepted); }
+        })) completed?.Invoke(false);
+    }
 
     public int Volume
     {
@@ -481,8 +489,9 @@ public sealed class VlcEngine : IDisposable
         var names = new List<string>();
         try
         {
-            uint count = Equalizer.PresetCount;
-            for (uint i = 0; i < count; i++) names.Add(Equalizer.PresetName(i) ?? ("Preset " + i));
+            using var catalog = new Equalizer();
+            uint count = catalog.PresetCount;
+            for (uint i = 0; i < count; i++) names.Add(catalog.PresetName(i) ?? ("Preset " + i));
         }
         catch (Exception ex) { Log.Warn("Listing equalizer presets failed", ex); }
         return names;

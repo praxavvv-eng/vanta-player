@@ -59,7 +59,7 @@ public partial class PlayerView : UserControl
         // Mouse surface
         Surface.MouseLeftButtonDown += Surface_MouseLeftButtonDown;
         Surface.MouseLeftButtonUp += (_, _) => EndPress(true);
-        Surface.LostMouseCapture += (_, _) => EndPress(false);
+        Surface.LostMouseCapture += (_, _) => { if (_pressing) EndPress(false); };
 
         // Activity, wheel, keys, drag and drop on the overlay
         Overlay.PreviewMouseMove += Overlay_PreviewMouseMove;
@@ -188,6 +188,7 @@ public partial class PlayerView : UserControl
                 SyncSlider();
                 break;
             case nameof(PlayerViewModel.ActiveFlyout):
+                if (_pressing) EndPress(false);
                 UpdateFlyouts(true);
                 Ping();
                 break;
