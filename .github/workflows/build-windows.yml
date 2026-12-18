@@ -142,4 +142,7 @@ jobs:
       - shell: pwsh
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag --generate-notes VANTA-Setup.exe VANTA-Portable.zip VANTA-Project.zip SHA256SUMS.txt
+        run: |
+          $options = @()
+          if ($env:GITHUB_REF_NAME -match '-') { $options += '--prerelease' }
+          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag @options --notes "Unsigned Windows x64 build. Interactive hardware and format testing is ongoing." VANTA-Setup.exe VANTA-Portable.zip VANTA-Project.zip SHA256SUMS.txt
