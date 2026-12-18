@@ -1,5 +1,5 @@
-﻿# Windows release candidate
-Based on main aafeffe. SDK 10.0.400. Pinned and locked packages including LibVLCSharp 3.9.7.1 and VLC 3.0.24.
-Release compiled on Windows. 157 tests passed. Native smoke with generated H.264 MKV and WAV passed for playback, two audio tracks, two subtitle tracks, seek, pause, resume and 1.25x to 2x to 1.25x rate readback. Direct3D logged thumbnail clip warnings.
-Build outputs go to artifacts/. Unsigned. Pending full interactive gesture, accessibility, multiple monitors, hardware, format matrix and upgrade verification. No performance or complete feature coverage claimed.
-Local Windows launch, VLC initialization and clean shutdown passed. CI https://github.com/praxavvv-eng/vanta-player/actions/runs/50328526288 passed including packaging and 323 x64 plugin files.
+# Windows 2.0 preview
+
+Based on dev/vanta-release at f9d329c. Windows Release and 165 tests passed during development. Native tests used generated MP4, MKV, MOV, WebM and WAV. For each video, 30 queued seeks followed by four timed seeks and 20 speed cycles passed. Two audio tracks and two subtitle tracks were selected. Direct3D logged thumbnail clip warnings in the standalone engine test.
+
+An isolated WPF integration build exercised the real player view model. Paused targets of 1802, 9012, 16221 and 3605 ms matched LibVLC exactly. Fullscreen retained pause. A 2x boost kept control opacity at zero and restored 1.25x. WPF captures exclude native video. Physical mouse, touchpad, long sessions, mixed DPI and upgrades over existing libraries remain manual checks. No comparative CPU, GPU or memory benchmarks. See tagged GitHub Actions for final packaging results. Unsigned.

@@ -1,7 +1,9 @@
 # VANTA Player - user guide
 
+Select **Library** for history, Continue Watching, favorites and playlists. Select **Back to Home** to return.
+
 ## Opening videos and music
-* **Open Video** (Ctrl+O) or **Open Folder** (Ctrl+Shift+O) on the home screen. The file picker shows video and audio files.
+* **Open File** (Ctrl+O) or **Open Folder** (Ctrl+Shift+O) on the home screen. The file picker shows video and audio files.
 * Drag and drop files, folders or subtitle files onto the window.
 * Opening one file lets you use Next / Previous for the other files **of the same kind** in that folder: episodes for a video, tracks for a song (can be switched off in Settings -> Playback).
 * Opening a folder scans only that folder (and its subfolders if enabled) for videos and audio, can be cancelled, and continues from the episode or track you played last.
@@ -13,7 +15,8 @@ MP3, FLAC, WAV, AAC, AC3/EAC3, DTS, OGG, OPUS, M4A and MKA play on their own wit
 ## Controls
 Move the mouse to show the controls; they hide after about 2 seconds while playing.
 * Click the picture: play / pause. Double-click: fullscreen.
-* **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 2×). Release to return to normal speed.
+* **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 2×). Release to restore the previous speed. Hidden controls stay hidden while holding.
+* Click anywhere along the seek bar, or drag to preview the time and release to seek. The player stays paused if it was paused. A lost capture cancels the preview.
 * Mouse wheel: volume.
 * Bottom bar: timeline, volume, previous / back 10 s / play / forward 10 s / next, subtitles, audio, speed, display mode, more, fullscreen.
 

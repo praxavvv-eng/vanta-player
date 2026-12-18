@@ -1,9 +1,11 @@
 # VANTA Player
 
-A premium, AMOLED-black video **and audio** player for Windows 10/11 (x64). Built with C# / .NET 10, WPF and LibVLC.
+A premium, matte dark video **and audio** player for Windows 10/11 (x64). Built with C# / .NET 10, WPF and LibVLC.
 Local-only: no account, no cloud, no analytics.
 
-**Status:** version 1.0.0, release-hardening pass. See `DEVELOPMENT_STATUS.md` for exactly what has and has not been verified.
+**Status:** 2.0.0 preview for Windows x64. See `DEVELOPMENT_STATUS.md` for exactly what has and has not been verified.
+
+Home opens files directly. Library keeps recent media, favorites and playlists together. Drag the timeline to preview time and release to seek. Holding the video temporarily changes speed without waking hidden controls.
 
 ## What a build produces
 | File | What it is |

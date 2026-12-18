@@ -1,3 +1,7 @@
+# Windows 2.0 interaction checks
+
+Use a local seekable clip with a known duration. Click at 10%, 50% and 90%, then drag backward. Compare native time with the target and check that no pending preview survives focus loss. Repeat paused and fullscreen, with subtitles and alternate audio enabled. At 1.25x let controls fade and hold the picture for 220 ms. Only the speed indicator should appear. Release outside, switch focus and change media. Verify 1.25x returns and that dragging the timeline never triggers a hold. Repeat on a touchpad and mixed-DPI monitors. These are manual checks, not recorded passes.
+
 # Testing checklist for your laptop
 
 A green GitHub build only proves the code **compiled and packaged**. Everything below needs a real Windows machine.
