@@ -39,7 +39,7 @@ public sealed class MediaOpener : ObservableObject
 
     public async Task PromptOpenFilesAsync()
     {
-        var files = _dialogs.PickVideos();
+        var files = _dialogs.PickMedia();
         if (files.Length > 0) await OpenPathsAsync(files);
     }
 
@@ -61,30 +61,31 @@ public sealed class MediaOpener : ObservableObject
                 return;
             }
 
-            var videos = paths.Where(p => File.Exists(p) && MediaFileTypes.IsVideo(p)).ToList();
+            var media = paths.Where(p => File.Exists(p) && MediaFileTypes.IsPlayableMedia(p)).ToList();
             var subs = paths.Where(p => File.Exists(p) && MediaFileTypes.IsSubtitle(p)).ToList();
 
-            if (videos.Count == 0 && subs.Count > 0)
+            if (media.Count == 0 && subs.Count > 0)
             {
                 if (_nav.Current == Screen.Player && _player.HasMedia) _player.LoadSubtitleFile(subs[0]);
                 else Notify("Open a video first, then drop the subtitle file onto it.");
                 return;
             }
-            if (videos.Count == 0)
+            if (media.Count == 0)
             {
                 Notify("That file type isn't supported.");
                 return;
             }
 
-            if (videos.Count == 1 && _settings.Current.QueueFolderSiblings)
+            if (media.Count == 1 && _settings.Current.QueueFolderSiblings)
             {
-                var siblings = await Task.Run(() => FolderScanner.ListSiblings(videos[0]));
-                int idx = siblings.FindIndex(s => string.Equals(s, videos[0], StringComparison.OrdinalIgnoreCase));
+                // Next / Previous move through files of the same kind: tracks for a song, episodes for a video.
+                var siblings = await Task.Run(() => FolderScanner.ListSiblings(media[0]));
+                int idx = siblings.FindIndex(s => string.Equals(s, media[0], StringComparison.OrdinalIgnoreCase));
                 PlayQueue(siblings, Math.Max(0, idx));
             }
             else
             {
-                PlayQueue(EpisodeParser.Sort(videos), 0);
+                PlayQueue(EpisodeParser.Sort(media), 0);
             }
         }
         catch (Exception ex)
@@ -108,11 +109,11 @@ public sealed class MediaOpener : ObservableObject
             var progress = new Progress<int>(n => ScanCount = n);
             bool recursive = _settings.Current.ScanSubfolders;
             var token = _scanCts.Token;
-            var files = await Task.Run(() => FolderScanner.Scan(folder, recursive, token, progress), token);
+            var files = await Task.Run(() => FolderScanner.Scan(folder, recursive, token, progress, MediaScope.All), token);
 
             if (files.Count == 0)
             {
-                Notify("No videos were found in that folder.");
+                Notify("No videos or audio files were found in that folder.");
                 return;
             }
 

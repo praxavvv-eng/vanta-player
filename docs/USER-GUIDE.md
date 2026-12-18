@@ -1,10 +1,14 @@
 # VANTA Player - user guide
 
-## Opening videos
-* **Open Video** (Ctrl+O) or **Open Folder** (Ctrl+Shift+O) on the home screen.
+## Opening videos and music
+* **Open Video** (Ctrl+O) or **Open Folder** (Ctrl+Shift+O) on the home screen. The file picker shows video and audio files.
 * Drag and drop files, folders or subtitle files onto the window.
-* Opening one episode also lets you use Next / Previous for the other videos in that folder (can be switched off in Settings -> Playback).
-* Opening a folder scans only that folder (and its subfolders if enabled), can be cancelled, and continues from the episode you watched last.
+* Opening one file lets you use Next / Previous for the other files **of the same kind** in that folder: episodes for a video, tracks for a song (can be switched off in Settings -> Playback).
+* Opening a folder scans only that folder (and its subfolders if enabled) for videos and audio, can be cancelled, and continues from the episode or track you played last.
+* Links: sub-folders that are shortcuts/junctions/symbolic links are skipped when scanning (so a link can never lead the scan somewhere you did not choose). Pick the real folder instead.
+
+## Audio files
+MP3, FLAC, WAV, AAC, AC3/EAC3, DTS, OGG, OPUS, M4A and MKA play on their own with a dedicated audio screen (no picture is created). Previous/Next, resume position, history, favourites and playlists work as for videos. Video-only features (subtitles, display modes, zoom, rotation, screenshot, frame step, video info) are hidden or politely refused for audio. "Load audio file..." in the Audio menu is separate: it adds an extra audio **track to a playing video**.
 
 ## Controls
 Move the mouse to show the controls; they hide after about 2 seconds while playing.
@@ -42,6 +46,9 @@ Move the mouse to show the controls; they hide after about 2 seconds while playi
 * Appearance (size, colour, outline, shadow, background, position) is in Settings -> Subtitles. Subtitle appearance changes are applied the next time a video is opened or when you return from Settings (the video restarts at the same position).
 * ASS/SSA subtitles keep their own styling; the appearance options mainly affect plain-text subtitles (SRT, VTT).
 
+## Large libraries
+The library list loads 120 entries at a time; press **Show more** to load the next page. Search, sort and favourites cover the whole library, not just what is shown.
+
 ## Your data
 Library, history and settings are stored in `%LOCALAPPDATA%\VantaPlayer` (Settings -> Application -> Open data folder). Nothing is sent anywhere. Removing items or clearing history never deletes your video files.
 
@@ -51,5 +58,7 @@ Library, history and settings are stored in `%LOCALAPPDATA%\VantaPlayer` (Settin
 * Glass panels are translucent rather than truly blurred: WPF cannot blur live video behind a panel without experimental Windows APIs, which this project avoids on purpose.
 * Press-and-hold works with a mouse and with touchpads that report a normal button press when you click and hold. A touchpad "tap-and-hold" or palm-style gesture that Windows does not report as a mouse press cannot be detected.
 * Rotation reloads the video at the current position.
+* Display rules: aspect-ratio and crop presets exist only in Fit mode and cancel each other; choosing another display mode clears them; zoom is unavailable while stretched.
+* If the library file is damaged, VANTA sets it aside as `vanta.db.corrupt-<time>` (never deletes it) and starts a fresh one. If it is merely locked, read-only or from a newer VANTA, VANTA runs without saving and tells you so; your file is left untouched.
 * Several windows can be opened (each starts its own player); there is no single-instance mode.
 * The installer is not code-signed, so Windows SmartScreen shows a warning the first time.

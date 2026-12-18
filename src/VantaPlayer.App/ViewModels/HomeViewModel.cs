@@ -24,6 +24,8 @@ public sealed class HomeViewModel : ViewModelBase
     private string _segment = "Library";
     private string _searchText = "";
     private string _sortMode = "Name";
+    private const int PageSize = 120;
+    private int _libraryTotal;
     private PlaylistInfo? _selectedPlaylist;
     private bool _hasAnything;
     private int _refreshToken;
@@ -57,6 +59,7 @@ public sealed class HomeViewModel : ViewModelBase
         PlayPlaylistCommand = new RelayCommand(PlayPlaylist, () => PlaylistItems.Count > 0);
         RemoveFromPlaylistCommand = new RelayCommand(p => { if (p is MediaItem m) RemoveFromPlaylist(m); });
         SelectPlaylistCommand = new RelayCommand(p => { if (p is PlaylistInfo pl) SelectedPlaylist = pl; });
+        LoadMoreCommand = new AsyncRelayCommand(LoadMoreAsync, () => CanLoadMore);
 
         _ = RefreshAsync();
     }
@@ -82,6 +85,12 @@ public sealed class HomeViewModel : ViewModelBase
     public ICommand PlayPlaylistCommand { get; }
     public ICommand RemoveFromPlaylistCommand { get; }
     public ICommand SelectPlaylistCommand { get; }
+    public ICommand LoadMoreCommand { get; }
+
+    /// <summary>How many items match the current search/segment (may be more than are shown so far).</summary>
+    public int LibraryTotal { get => _libraryTotal; private set { if (Set(ref _libraryTotal, value)) { OnPropertyChanged(nameof(CanLoadMore)); OnPropertyChanged(nameof(LoadMoreText)); } } }
+    public bool CanLoadMore => ShowLibraryList && LibraryItems.Count < LibraryTotal;
+    public string LoadMoreText => $"Show more ({Math.Max(0, LibraryTotal - LibraryItems.Count)} remaining)";
 
     public string Greeting
     {
@@ -153,18 +162,23 @@ public sealed class HomeViewModel : ViewModelBase
             {
                 var cont = _library.GetContinueWatching(8);
                 var recent = _library.GetRecent(12);
-                var list = segment == "Favorites" ? _library.GetFavorites(search, sort)
-                         : segment == "Library" ? _library.GetLibrary(search, sort)
-                         : new List<MediaItem>();
+                var page = segment == "Favorites" ? _library.GetFavoritesPage(search, sort, 0, PageSize)
+                         : segment == "Library" ? _library.GetLibraryPage(search, sort, 0, PageSize)
+                         : new LibraryPage(new List<MediaItem>(), 0);
+                var list = page.Items;
+                int shownTotal = page.Total;
                 var pls = _playlists.GetAll();
                 int total = _library.Count();
-                return (cont, recent, list, pls, total);
+                return (cont, recent, list, pls, total, shownTotal);
             });
             if (token != _refreshToken) return;
 
             Fill(ContinueItems, data.cont);
             Fill(RecentItems, data.recent);
             Fill(LibraryItems, data.list);
+            LibraryTotal = data.shownTotal;
+            OnPropertyChanged(nameof(CanLoadMore));
+            OnPropertyChanged(nameof(LoadMoreText));
 
             long? selectedId = SelectedPlaylist?.Id;
             Playlists.Clear();
@@ -182,6 +196,24 @@ public sealed class HomeViewModel : ViewModelBase
         {
             Log.Warn("Refreshing Home failed", ex);
         }
+    }
+
+    /// <summary>Appends the next page so very large libraries are fully reachable instead of silently cut off.</summary>
+    private async Task LoadMoreAsync()
+    {
+        if (!CanLoadMore) return;
+        int token = _refreshToken;
+        string segment = Segment, search = SearchText, sort = SortMode;
+        int offset = LibraryItems.Count;
+        var page = await Task.Run(() => segment == "Favorites"
+            ? _library.GetFavoritesPage(search, sort, offset, PageSize)
+            : _library.GetLibraryPage(search, sort, offset, PageSize));
+        if (token != _refreshToken || segment != Segment) return;   // the list was refreshed meanwhile
+        foreach (var item in page.Items) LibraryItems.Add(item);
+        LibraryTotal = page.Total;
+        OnPropertyChanged(nameof(CanLoadMore));
+        OnPropertyChanged(nameof(LoadMoreText));
+        _ = CheckMissingAsync(page.Items);
     }
 
     private static void Fill(ObservableCollection<MediaItem> target, List<MediaItem> items)

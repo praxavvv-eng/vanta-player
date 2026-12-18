@@ -265,12 +265,12 @@ public sealed class DialogService : ObservableObject
     }
 
     // ---- native pickers ----
-    public string[] PickVideos()
+    public string[] PickMedia()
     {
         var dlg = new Microsoft.Win32.OpenFileDialog
         {
-            Title = "Open video",
-            Filter = VantaPlayer.Core.Services.MediaFileTypes.VideoDialogFilter,
+            Title = "Open video or audio",
+            Filter = VantaPlayer.Core.Services.MediaFileTypes.MediaDialogFilter,
             Multiselect = true,
             CheckFileExists = true
         };

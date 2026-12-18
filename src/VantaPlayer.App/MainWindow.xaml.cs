@@ -22,6 +22,7 @@ public partial class MainWindow : Window, IWindowHost
 
     private bool _isFullscreen;
     private WindowState _stateBeforeFullscreen = WindowState.Normal;
+    private Rect? _boundsBeforeFullscreen;
 
     public MainWindow(MainViewModel vm, WindowService windowService, ShortcutRouter router, MediaOpener opener, DialogService dialogs)
     {
@@ -63,11 +64,6 @@ public partial class MainWindow : Window, IWindowHost
         {
             if (!WindowService.IsAppActive()) _vm.Player.OnFocusLost();
         }, System.Windows.Threading.DispatcherPriority.Background);
-        SourceInitialized += (_, _) =>
-        {
-            var source = (HwndSource)PresentationSource.FromVisual(this);
-            source.AddHook(WndProc);
-        };
     }
 
     // ================================================================ title bar state
@@ -170,31 +166,56 @@ public partial class MainWindow : Window, IWindowHost
     }
 
     /// <summary>
-    /// True fullscreen: no frame, covers the taskbar. The chrome is removed while fullscreen and restored afterwards;
-    /// WM_GETMINMAXINFO is overridden so the maximised size is the whole monitor, not just the work area.
+    /// True fullscreen on the monitor the window is on: no frame, covers the taskbar. The window is placed with
+    /// SetWindowPos using the monitor's rectangle in virtual-screen pixels, so monitors to the left of or above the
+    /// primary one (negative coordinates), different DPI settings and multi-monitor layouts all work the same way.
+    /// The previous position and state are restored when leaving fullscreen.
     /// </summary>
     public void SetFullscreen(bool on)
     {
         if (on == _isFullscreen) return;
         try
         {
+            var hwnd = new WindowInteropHelper(this).Handle;
             if (on)
             {
                 _stateBeforeFullscreen = WindowState == WindowState.Minimized ? WindowState.Normal : WindowState;
+                _boundsBeforeFullscreen = WindowState == WindowState.Maximized
+                    ? RestoreBounds
+                    : new Rect(Left, Top, Width, Height);
+
+                // Find the monitor BEFORE changing anything, while the window is still where the user put it.
+                var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
+                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+                if (monitor == IntPtr.Zero || !GetMonitorInfo(monitor, ref info))
+                    throw new InvalidOperationException("The monitor under the window could not be determined.");
+
                 _isFullscreen = true;
                 WindowChrome.SetWindowChrome(this, null);
                 ResizeMode = ResizeMode.NoResize;
-                if (WindowState == WindowState.Maximized) WindowState = WindowState.Normal;
-                WindowState = WindowState.Maximized;
+                WindowState = WindowState.Normal;   // sized by hand below; "maximised" would stop at the taskbar
+
+                int width = info.rcMonitor.right - info.rcMonitor.left;
+                int height = info.rcMonitor.bottom - info.rcMonitor.top;
+                if (!SetWindowPos(hwnd, IntPtr.Zero, info.rcMonitor.left, info.rcMonitor.top, width, height,
+                                  SWP_NOZORDER | SWP_NOACTIVATE | SWP_FRAMECHANGED))
+                    throw new InvalidOperationException("The window could not be resized to the monitor.");
             }
             else
             {
                 _isFullscreen = false;
-                WindowState = WindowState.Normal;
                 WindowChrome.SetWindowChrome(this, _chrome);
                 ResizeMode = ResizeMode.CanResize;
                 _chrome.CaptionHeight = _vm.ShowTitleBar ? 44 : 0;
-                WindowState = _stateBeforeFullscreen;
+                WindowState = WindowState.Normal;
+                if (_boundsBeforeFullscreen is Rect b && b.Width > 0 && b.Height > 0)
+                {
+                    Left = b.Left;
+                    Top = b.Top;
+                    Width = b.Width;
+                    Height = b.Height;
+                }
+                if (_stateBeforeFullscreen == WindowState.Maximized) WindowState = WindowState.Maximized;
             }
         }
         catch (Exception ex)
@@ -213,50 +234,14 @@ public partial class MainWindow : Window, IWindowHost
         UpdateMaximizeIcon();
     }
 
-    // ================================================================ native fullscreen sizing
+    // ================================================================ native helpers
 
-    private const int WM_GETMINMAXINFO = 0x0024;
     private const uint MONITOR_DEFAULTTONEAREST = 2;
+    private const uint SWP_NOZORDER = 0x0004;
+    private const uint SWP_NOACTIVATE = 0x0010;
+    private const uint SWP_FRAMECHANGED = 0x0020;
 
-    private IntPtr WndProc(IntPtr hwnd, int msg, IntPtr wParam, IntPtr lParam, ref bool handled)
-    {
-        if (msg == WM_GETMINMAXINFO && _isFullscreen)
-        {
-            try
-            {
-                var mmi = Marshal.PtrToStructure<MINMAXINFO>(lParam);
-                var monitor = MonitorFromWindow(hwnd, MONITOR_DEFAULTTONEAREST);
-                var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
-                if (monitor != IntPtr.Zero && GetMonitorInfo(monitor, ref info))
-                {
-                    mmi.ptMaxPosition.x = 0;
-                    mmi.ptMaxPosition.y = 0;
-                    mmi.ptMaxSize.x = info.rcMonitor.right - info.rcMonitor.left;
-                    mmi.ptMaxSize.y = info.rcMonitor.bottom - info.rcMonitor.top;
-                    mmi.ptMaxTrackSize = mmi.ptMaxSize;
-                    Marshal.StructureToPtr(mmi, lParam, true);
-                    handled = true;
-                }
-            }
-            catch (Exception ex)
-            {
-                Log.Warn("Fullscreen sizing hook failed", ex);
-            }
-        }
-        return IntPtr.Zero;
-    }
-
-    [StructLayout(LayoutKind.Sequential)] private struct POINT { public int x; public int y; }
     [StructLayout(LayoutKind.Sequential)] private struct RECT { public int left, top, right, bottom; }
-    [StructLayout(LayoutKind.Sequential)]
-    private struct MINMAXINFO
-    {
-        public POINT ptReserved;
-        public POINT ptMaxSize;
-        public POINT ptMaxPosition;
-        public POINT ptMinTrackSize;
-        public POINT ptMaxTrackSize;
-    }
     [StructLayout(LayoutKind.Sequential)]
     private struct MONITORINFO
     {
@@ -268,4 +253,6 @@ public partial class MainWindow : Window, IWindowHost
 
     [DllImport("user32.dll")] private static extern IntPtr MonitorFromWindow(IntPtr hwnd, uint flags);
     [DllImport("user32.dll")] private static extern bool GetMonitorInfo(IntPtr hMonitor, ref MONITORINFO lpmi);
+    [DllImport("user32.dll", SetLastError = true)]
+    private static extern bool SetWindowPos(IntPtr hWnd, IntPtr hWndInsertAfter, int x, int y, int cx, int cy, uint flags);
 }

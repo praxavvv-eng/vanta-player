@@ -66,9 +66,18 @@ If the Summary is empty: click the failed run, click the job **Build, test and p
 ## Keeping it free
 * Private repositories on the GitHub Free plan get a monthly allowance of Actions time and 500 MB of artifact storage (this is what GitHub's documentation said when this was written; check **Settings -> Billing and plans** for your current numbers).
 * Windows builds use up the allowance about twice as fast as Linux builds. A build of this app should use a small part of the month's allowance, so you can do many builds - but don't click **Run workflow** repeatedly for no reason.
-* Each build produces roughly 200-300 MB of downloads. **After you have downloaded your files, delete the run's artifacts** (on the run page, click the trash icon next to each artifact) so you stay under 500 MB. The workflow keeps files for only 3 days anyway.
+* Each build produces roughly 200-300 MB of downloads. **After you have downloaded your files, delete the run's artifacts** (on the run page, click the trash icon next to each artifact) so you stay under 500 MB. The workflow keeps files for 14 days.
 * The workflow uses only the standard free `windows-latest` runner. It never uses paid larger runners.
 * Documentation-only changes (files ending in `.md`, the `docs` folder) do not trigger a build.
+
+## Updating the repository later
+To replace files with new versions I give you: extract the new zip, open your repository, click **Add file -> Upload files**, drag the changed files/folders in (keep the folder structure), and **Commit changes**. Files with the same name are replaced. Don't delete anything unless I tell you to.
+
+## The build now checks itself
+* The PowerShell scripts are syntax-checked first (a typo is reported with a line number within seconds).
+* **If any unit test fails, the build fails and no downloads are produced.** The run summary lists what failed.
+* Before the downloads are offered, the build verifies that the installer, portable ZIP and source ZIP exist, are not empty, and contain the VLC engine files.
+* After the first green build, download **nuget-lockfiles** from the run page and add those `packages.lock.json` files to the repository (same folders). From then on every build uses exactly those package versions.
 
 ## What this does NOT prove
 A green build means the code compiled and the packages were created. It does **not** prove that videos play correctly, that subtitles, fullscreen or hardware decoding work, or that the touchpad hold gesture works on your laptop. Please use `docs/TESTING.md` to check these on your laptop and tell me what you see.

@@ -20,6 +20,32 @@
                 <!-- Mouse surface: click = play/pause, double-click = fullscreen, press-and-hold = speed boost -->
                 <Border x:Name="Surface" Background="#01000000"/>
 
+                <!-- ===== Audio-only: shown instead of a picture for MP3, FLAC, WAV ... ===== -->
+                <Grid x:Name="AudioPanel" HorizontalAlignment="Center" VerticalAlignment="Center" Margin="0,-40,0,0" IsHitTestVisible="False"
+                      Visibility="{Binding IsAudioOnly, Converter={StaticResource BoolToVis}}">
+                    <StackPanel HorizontalAlignment="Center">
+                        <Grid Width="200" Height="200" HorizontalAlignment="Center">
+                            <Ellipse>
+                                <Ellipse.Fill>
+                                    <RadialGradientBrush>
+                                        <GradientStop Color="#33AEB8CC" Offset="0"/>
+                                        <GradientStop Color="#00AEB8CC" Offset="1"/>
+                                    </RadialGradientBrush>
+                                </Ellipse.Fill>
+                            </Ellipse>
+                            <Border Width="132" Height="132" CornerRadius="66" Style="{StaticResource GlassPanel}" HorizontalAlignment="Center" VerticalAlignment="Center">
+                                <c:VIcon Data="{StaticResource Icon.Music}" Width="56" Height="56" StrokeThickness="1.5" Foreground="{DynamicResource AccentBrush}"/>
+                            </Border>
+                        </Grid>
+                        <TextBlock Text="{Binding Title}" Style="{StaticResource DisplayText}" FontSize="26" TextAlignment="Center" TextTrimming="CharacterEllipsis"
+                                   MaxWidth="640" Margin="0,18,0,0"/>
+                        <TextBlock Text="{Binding QueueInfo, StringFormat='Audio  •  Track {0}'}" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="0,8,0,0"
+                                   Visibility="{Binding QueueInfo, Converter={StaticResource NullToVis}}"/>
+                        <TextBlock Text="Audio" Style="{StaticResource MutedText}" TextAlignment="Center" Margin="0,8,0,0"
+                                   Visibility="{Binding QueueInfo, Converter={StaticResource NullToVis}, ConverterParameter=invert}"/>
+                    </StackPanel>
+                </Grid>
+
                 <!-- ===== Info line (optional) ===== -->
                 <Border Margin="28,84,28,0" HorizontalAlignment="Left" VerticalAlignment="Top" Padding="12,7" CornerRadius="10"
                         Background="#99000000" IsHitTestVisible="False"
@@ -90,7 +116,8 @@
                                            Visibility="{Binding QueueInfo, Converter={StaticResource NullToVis}}"/>
                             </StackPanel>
                             <StackPanel Grid.Column="2" Orientation="Horizontal" VerticalAlignment="Top">
-                                <Button Style="{StaticResource IconButton}" Command="{Binding ToggleInfoCommand}" ToolTip="Video info (I)">
+                                <Button Style="{StaticResource IconButton}" Command="{Binding ToggleInfoCommand}" ToolTip="Video info (I)"
+                                        Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}">
                                     <c:VIcon Data="{StaticResource Icon.Info}" Width="19" Height="19"/>
                                 </Button>
                                 <Button x:Name="MinButton" Style="{StaticResource CaptionButton}" ToolTip="Minimize">
@@ -313,9 +340,11 @@
                                 <TextBlock Text="MORE" Style="{StaticResource OverlineText}" Margin="8,0,0,8"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Loop current video" Command="{Binding ToggleLoopCommand}" Tag="{Binding LoopCurrent}"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Favourite" Command="{Binding ToggleFavoriteCommand}" Tag="{Binding IsFavorite}"/>
-                                <Button Style="{StaticResource FlyoutItem}" Content="Next frame" Command="{Binding FrameStepCommand}"/>
-                                <Button Style="{StaticResource FlyoutItem}" Content="Take screenshot" Command="{Binding ScreenshotCommand}"/>
-                                <Button Style="{StaticResource FlyoutItem}" Content="Show video info" Command="{Binding ToggleInfoCommand}" Tag="{Binding ShowInfo}"/>
+                                <StackPanel Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}">
+                                    <Button Style="{StaticResource FlyoutItem}" Content="Next frame" Command="{Binding FrameStepCommand}"/>
+                                    <Button Style="{StaticResource FlyoutItem}" Content="Take screenshot" Command="{Binding ScreenshotCommand}"/>
+                                    <Button Style="{StaticResource FlyoutItem}" Content="Show video info" Command="{Binding ToggleInfoCommand}" Tag="{Binding ShowInfo}"/>
+                                </StackPanel>
                             </StackPanel>
                         </Border>
                     </Grid>
@@ -388,7 +417,8 @@
                                 <!-- menus -->
                                 <StackPanel Grid.Column="2" Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Center">
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                            Command="{Binding OpenFlyoutCommand}" CommandParameter="Subtitles" ToolTip="Subtitles (S)">
+                                            Command="{Binding OpenFlyoutCommand}" CommandParameter="Subtitles" ToolTip="Subtitles (S)"
+                                            Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}">
                                         <c:VIcon Data="{StaticResource Icon.Subtitles}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
@@ -400,7 +430,8 @@
                                         <TextBlock Text="{Binding SpeedText}" FontSize="13.5" FontWeight="SemiBold" Margin="8,0"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                            Command="{Binding OpenFlyoutCommand}" CommandParameter="Display" ToolTip="Display mode (D)">
+                                            Command="{Binding OpenFlyoutCommand}" CommandParameter="Display" ToolTip="Display mode (D)"
+                                            Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}">
                                         <c:VIcon Data="{StaticResource Icon.Display}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"

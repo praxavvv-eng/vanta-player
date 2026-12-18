@@ -1,0 +1,48 @@
+Files to upload to your repository (Add file -> Upload files, keep the folder structure).
+
+NEW (9):
+  scripts/BuildHelpers.ps1
+  scripts/test-helpers.ps1
+  scripts/validate-scripts.ps1
+  src/VantaPlayer.Core/Concurrency/SerialWorker.cs
+  src/VantaPlayer.Core/Services/DatabaseErrorClassifier.cs
+  src/VantaPlayer.Core/Services/DisplayState.cs
+  src/VantaPlayer.Core/Services/ExternalTrackFeedback.cs
+  src/VantaPlayer.Core/Services/LoadSequencer.cs
+  tests/VantaPlayer.Tests/CoreTests2.cs
+
+CHANGED (32):
+  .github/workflows/build-windows.yml
+  DEVELOPMENT_STATUS.md
+  Directory.Build.props
+  README.md
+  docs/GITHUB-SETUP.md
+  docs/TESTING.md
+  docs/USER-GUIDE.md
+  installer/vanta.iss
+  scripts/build-windows.ps1
+  src/VantaPlayer.App/MainWindow.xaml
+  src/VantaPlayer.App/MainWindow.xaml.cs
+  src/VantaPlayer.App/Services/CoreServices.cs
+  src/VantaPlayer.App/Services/MediaOpener.cs
+  src/VantaPlayer.App/Themes/Icons.xaml
+  src/VantaPlayer.App/ViewModels/HomeViewModel.cs
+  src/VantaPlayer.App/ViewModels/PlayerViewModel.cs
+  src/VantaPlayer.App/Views/HomeView.xaml
+  src/VantaPlayer.App/Views/PlayerView.xaml
+  src/VantaPlayer.App/Views/PlayerView.xaml.cs
+  src/VantaPlayer.Core/Models/Enums.cs
+  src/VantaPlayer.Core/Models/MediaItem.cs
+  src/VantaPlayer.Core/Services/DisplayMath.cs
+  src/VantaPlayer.Core/Services/FolderScanner.cs
+  src/VantaPlayer.Core/Services/MediaFileTypes.cs
+  src/VantaPlayer.Core/Services/PlaybackQueue.cs
+  src/VantaPlayer.Core/VantaPlayer.Core.csproj
+  src/VantaPlayer.Data/LibraryRepository.cs
+  src/VantaPlayer.Data/PlaylistRepository.cs
+  src/VantaPlayer.Data/SqliteDatabase.cs
+  src/VantaPlayer.Playback/EngineConfig.cs
+  src/VantaPlayer.Playback/VlcEngine.cs
+  tests/VantaPlayer.Tests/DataTests.cs
+
+REMOVED (0) - nothing needs deleting unless listed here:

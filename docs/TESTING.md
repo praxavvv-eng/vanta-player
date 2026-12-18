@@ -49,10 +49,30 @@ Status key: `[ ]` not yet tested by anyone, `[x]` works, `[!]` problem.
 - [ ] Fit, Fill/Crop, Stretch, Original size each look correct (also in fullscreen)
 - [ ] Zoom, aspect ratio and crop presets, rotation
 
+## Audio-only files
+- [ ] An MP3 and a FLAC open from the file picker and by drag and drop; the audio screen shows (no black window)
+- [ ] Play/pause, seek, volume, speed, Next/Previous track (and auto-play next) work
+- [ ] Opening a folder of music queues the tracks in order; resume remembers the position
+- [ ] Subtitle / display / rotation controls are hidden or refused for audio
+- [ ] "Load audio file..." on a playing video still adds an extra track to that video
+
+## Switching quickly
+- [ ] Open a video, press Back, immediately open another: it plays (no stuck/black picture, no random stop)
+- [ ] Open a missing file (move one after it appears in Recent): a clear message, and the previous video stops
+- [ ] Switch between 5-10 videos rapidly with N/P: always ends on the last one
+
+## Subtitle / audio loading messages
+- [ ] Loading a valid .srt says "Subtitle loaded"; loading a broken or non-subtitle file says it could not be loaded (never "loaded")
+
+## Fullscreen on several monitors
+- [ ] Fullscreen on the second monitor (also if it is left of / above the main one) fills exactly that monitor; Esc returns to the same place and size
+
 ## Library
 - [ ] Recently Played and Continue Watching fill in; resume position is restored
 - [ ] Open Folder: episodes sort 1, 2, 3 ... 10; Next episode / auto-play next
 - [ ] Favourites, playlists (right-click a card), search, sort
+- [ ] With a very large library, "Show more" reveals the rest
+- [ ] Existing history from the previous version is still there after updating
 - [ ] Remove from VANTA and Clear history never delete the video files
 - [ ] Restart the app: history and settings are still there
 

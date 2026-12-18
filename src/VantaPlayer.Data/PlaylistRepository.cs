@@ -29,7 +29,7 @@ public sealed class PlaylistRepository
 
     public List<MediaItem> GetItems(long playlistId)
         => _db.Query(@"SELECT m.id, m.path, m.title, m.duration_ms, m.position_ms, m.last_played_utc,
-                              m.play_count, m.is_favorite, m.is_completed, m.added_utc
+                              m.play_count, m.is_favorite, m.is_completed, m.added_utc, m.media_kind
                        FROM playlist_items i JOIN media_items m ON m.id = i.media_id
                        WHERE i.playlist_id = @p ORDER BY i.sort_order;",
             LibraryRepository.Read, ("@p", playlistId));

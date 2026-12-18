@@ -1,5 +1,6 @@
 using System.Globalization;
 using LibVLCSharp.Shared;
+using VantaPlayer.Core.Concurrency;
 using VantaPlayer.Core.Diagnostics;
 using VantaPlayer.Core.Models;
 using VantaPlayer.Core.Services;
@@ -7,23 +8,28 @@ using VantaPlayer.Core.Services;
 namespace VantaPlayer.Playback;
 
 /// <summary>
-/// Thin wrapper around LibVLC. All public methods are meant to be called from the UI thread.
-/// Events are raised on LibVLC's own threads, so subscribers must marshal to the UI thread
-/// and must not call back into LibVLC from inside the handler.
+/// Thin wrapper around LibVLC. Public methods are called from the UI thread.
+/// Every operation that can block inside native code (open, stop, pause/resume, seek, rate, add track, teardown) goes
+/// through one ordered queue, so "stop the old video" can never run after "open the new one", and an old player is only
+/// destroyed after everything queued for it has finished. Events are raised on LibVLC's own threads: subscribers must
+/// marshal to the UI thread and must not call back into LibVLC from inside the handler.
 /// </summary>
 public sealed class VlcEngine : IDisposable
 {
     private static bool _coreInitialized;
 
+    private readonly PlayerCommandQueue<MediaPlayer> _queue = new("VLC playback");
+    private readonly object _initLock = new();
     private LibVLC? _libVlc;
-    private MediaPlayer? _player;
     private Equalizer? _equalizer;
+    private Action? _unwire;
     private string _signature = "";
     private EngineOpenOptions _lastOpen = new(DecodingMode.Auto);
+    private int _openSerial;
     private bool _disposed;
 
-    public MediaPlayer? MediaPlayer => _player;
-    public bool IsInitialized => _player != null;
+    public MediaPlayer? MediaPlayer => _queue.Current;
+    public bool IsInitialized => _queue.Current != null;
     public string? InitError { get; private set; }
     public bool UsedFallbackOptions { get; private set; }
     public string? CurrentPath { get; private set; }
@@ -41,14 +47,13 @@ public sealed class VlcEngine : IDisposable
 
     // ------------------------------------------------------------------ lifecycle
 
-    private readonly object _initLock = new();
-
     /// <summary>Creates the native engine. Safe to call from any thread; later callers wait for the first one.</summary>
     public bool Initialize(EngineConfig config)
     {
         lock (_initLock)
         {
-            if (_player != null) return true;
+            if (_disposed) return false;
+            if (IsInitialized) return true;
             try
             {
                 EnsureCoreInitialized();
@@ -87,11 +92,13 @@ public sealed class VlcEngine : IDisposable
 
     private void CreatePlayer(EngineConfig config)
     {
-        _libVlc = CreateLibVlc(config.BuildOptions());
-        _player = new MediaPlayer(_libVlc);
+        var lib = CreateLibVlc(config.BuildOptions());
+        var player = new MediaPlayer(lib);
+        _libVlc = lib;
         _signature = config.Signature;
-        WireEvents(_player);
-        Log.Info("Playback engine ready (" + _libVlc.Version + ")");
+        _unwire = WireEvents(player);
+        _queue.Attach(player);
+        Log.Info("Playback engine ready (" + lib.Version + ")");
     }
 
     private LibVLC CreateLibVlc(string[] options)
@@ -117,54 +124,105 @@ public sealed class VlcEngine : IDisposable
         return new LibVLC();
     }
 
-    public bool NeedsRecreate(EngineConfig config) => _player != null && config.Signature != _signature;
+    public bool NeedsRecreate(EngineConfig config) => IsInitialized && config.Signature != _signature;
 
-    /// <summary>Rebuilds the native player so new subtitle-appearance options take effect.</summary>
+    /// <summary>
+    /// Rebuilds the native player so new subtitle-appearance options take effect. The old player's handlers are removed
+    /// first, and it is destroyed on the playback queue after every operation already queued for it.
+    /// </summary>
     public void Recreate(EngineConfig config)
     {
-        if (_disposed) return;
-        var oldPlayer = _player;
-        var oldLib = _libVlc;
-        var oldEq = _equalizer;
-        _player = null;
-        _libVlc = null;
-        _equalizer = null;
-        DisposeNative(oldPlayer, oldLib, oldEq);
-        try
+        lock (_initLock)
         {
-            CreatePlayer(config);
-            SetState(PlaybackState.Idle);
-            PlayerRecreated?.Invoke();
-        }
-        catch (Exception ex)
-        {
-            InitError = ex.Message;
-            Log.Error("Rebuilding the playback engine failed", ex);
+            if (_disposed) return;
+            DetachAndTearDownCurrent();
+            try
+            {
+                CreatePlayer(config);
+                SetState(PlaybackState.Idle);
+                PlayerRecreated?.Invoke();
+            }
+            catch (Exception ex)
+            {
+                InitError = ex.Message;
+                Log.Error("Rebuilding the playback engine failed", ex);
+            }
         }
     }
 
-    private void WireEvents(MediaPlayer p)
+    private void DetachAndTearDownCurrent()
     {
-        p.Opening += (_, _) => SetState(PlaybackState.Opening);
-        p.Playing += (_, _) => SetState(PlaybackState.Playing);
-        p.Paused += (_, _) => SetState(PlaybackState.Paused);
-        p.Stopped += (_, _) => SetState(PlaybackState.Stopped);
-        p.EndReached += (_, _) =>
+        _unwire?.Invoke();               // no more events from the old player can reach our subscribers
+        _unwire = null;
+        var oldPlayer = _queue.Detach(); // from now on, queued work for the old player is dropped
+        var oldLib = _libVlc;
+        var oldEq = _equalizer;
+        _libVlc = null;
+        _equalizer = null;
+        if (oldPlayer == null) { try { oldLib?.Dispose(); } catch { } return; }
+        _queue.Teardown(oldPlayer, p =>
         {
+            try { p.Stop(); } catch (Exception ex) { Log.Warn("Stopping the old player failed", ex); }
+            try { oldEq?.Dispose(); } catch { }
+            try { p.Dispose(); } catch (Exception ex) { Log.Warn("Disposing the old player failed", ex); }
+            try { oldLib?.Dispose(); } catch (Exception ex) { Log.Warn("Disposing the old LibVLC failed", ex); }
+        });
+    }
+
+    /// <summary>Subscribes to the player's events; the returned action unsubscribes them again.</summary>
+    private Action WireEvents(MediaPlayer p)
+    {
+        bool Live() => ReferenceEquals(p, _queue.Current);   // ignore anything from a replaced player
+
+        EventHandler<EventArgs> opening = (_, _) => { if (Live()) SetState(PlaybackState.Opening); };
+        EventHandler<EventArgs> playing = (_, _) => { if (Live()) SetState(PlaybackState.Playing); };
+        EventHandler<EventArgs> paused = (_, _) => { if (Live()) SetState(PlaybackState.Paused); };
+        EventHandler<EventArgs> stopped = (_, _) => { if (Live()) SetState(PlaybackState.Stopped); };
+        EventHandler<EventArgs> ended = (_, _) =>
+        {
+            if (!Live()) return;
             SetState(PlaybackState.Ended);
             EndReached?.Invoke();
         };
-        p.EncounteredError += (_, _) =>
+        EventHandler<EventArgs> failed = (_, _) =>
         {
+            if (!Live()) return;
             SetState(PlaybackState.Error);
             ErrorOccurred?.Invoke(FriendlyErrors.CantPlay);
         };
-        p.TimeChanged += (_, e) => TimeChanged?.Invoke(e.Time);
-        p.LengthChanged += (_, e) => LengthChanged?.Invoke(e.Length);
-        p.Buffering += (_, e) => Buffering?.Invoke(e.Cache);
-        p.ESAdded += (_, _) => TracksMayHaveChanged?.Invoke();
-        p.ESDeleted += (_, _) => TracksMayHaveChanged?.Invoke();
-        p.ESSelected += (_, _) => TracksMayHaveChanged?.Invoke();
+        EventHandler<MediaPlayerTimeChangedEventArgs> time = (_, e) => { if (Live()) TimeChanged?.Invoke(e.Time); };
+        EventHandler<MediaPlayerLengthChangedEventArgs> length = (_, e) => { if (Live()) LengthChanged?.Invoke(e.Length); };
+        EventHandler<MediaPlayerBufferingEventArgs> buffering = (_, e) => { if (Live()) Buffering?.Invoke(e.Cache); };
+        EventHandler<EventArgs> tracks = (_, _) => { if (Live()) TracksMayHaveChanged?.Invoke(); };
+
+        p.Opening += opening;
+        p.Playing += playing;
+        p.Paused += paused;
+        p.Stopped += stopped;
+        p.EndReached += ended;
+        p.EncounteredError += failed;
+        p.TimeChanged += time;
+        p.LengthChanged += length;
+        p.Buffering += buffering;
+        p.ESAdded += tracks;
+        p.ESDeleted += tracks;
+        p.ESSelected += tracks;
+
+        return () =>
+        {
+            p.Opening -= opening;
+            p.Playing -= playing;
+            p.Paused -= paused;
+            p.Stopped -= stopped;
+            p.EndReached -= ended;
+            p.EncounteredError -= failed;
+            p.TimeChanged -= time;
+            p.LengthChanged -= length;
+            p.Buffering -= buffering;
+            p.ESAdded -= tracks;
+            p.ESDeleted -= tracks;
+            p.ESSelected -= tracks;
+        };
     }
 
     private void SetState(PlaybackState s)
@@ -175,39 +233,61 @@ public sealed class VlcEngine : IDisposable
 
     // ------------------------------------------------------------------ opening and transport
 
+    /// <summary>
+    /// Starts playing a file. Returns false only when there is no engine; a file that fails to open is reported
+    /// through <see cref="ErrorOccurred"/>. The native work happens on the playback queue, never on the UI thread.
+    /// </summary>
     public bool Open(string path, long startMs, EngineOpenOptions options)
     {
-        if (_player == null || _libVlc == null) return false;
+        var lib = _libVlc;
+        if (lib == null || !IsInitialized) return false;
         _lastOpen = options;
         CurrentPath = path;
-        try
+        int serial = Interlocked.Increment(ref _openSerial);
+        SetState(PlaybackState.Opening);
+
+        return _queue.Post(player =>
         {
-            using var media = new Media(_libVlc, path, FromType.FromPath);
-            if (startMs > 1000)
-                media.AddOption(":start-time=" + (startMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture));
-            if (options.DisableVlcSubtitleAutodetect) media.AddOption(":no-sub-autodetect-file");
-            switch (options.Decoding)
+            try
             {
-                case DecodingMode.Auto: media.AddOption(":avcodec-hw=any"); break;
-                case DecodingMode.HardwareD3D11: media.AddOption(":avcodec-hw=d3d11va"); break;
-                case DecodingMode.HardwareDxva2: media.AddOption(":avcodec-hw=dxva2"); break;
-                case DecodingMode.Software: media.AddOption(":avcodec-hw=none"); break;
+                using var media = new Media(lib, path, FromType.FromPath);
+                if (startMs > 1000)
+                    media.AddOption(":start-time=" + (startMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture));
+                if (options.DisableVlcSubtitleAutodetect) media.AddOption(":no-sub-autodetect-file");
+                if (options.AudioOnly)
+                {
+                    media.AddOption(":no-video");   // no picture is created for audio files
+                }
+                else
+                {
+                    switch (options.Decoding)
+                    {
+                        case DecodingMode.Auto: media.AddOption(":avcodec-hw=any"); break;
+                        case DecodingMode.HardwareD3D11: media.AddOption(":avcodec-hw=d3d11va"); break;
+                        case DecodingMode.HardwareDxva2: media.AddOption(":avcodec-hw=dxva2"); break;
+                        case DecodingMode.Software: media.AddOption(":avcodec-hw=none"); break;
+                    }
+                    if (options.Rotation != 0)
+                    {
+                        media.AddOption(":video-filter=transform");
+                        media.AddOption(":transform-type=" + options.Rotation.ToString(CultureInfo.InvariantCulture));
+                    }
+                }
+                if (!player.Play(media) && serial == Volatile.Read(ref _openSerial))
+                    Fail(FriendlyErrors.ForOpen(path));
             }
-            if (options.Rotation != 0)
+            catch (Exception ex)
             {
-                media.AddOption(":video-filter=transform");
-                media.AddOption(":transform-type=" + options.Rotation.ToString(CultureInfo.InvariantCulture));
+                Log.Error("Opening media failed: " + path, ex);
+                if (serial == Volatile.Read(ref _openSerial)) Fail(FriendlyErrors.ForOpen(path, ex));
             }
-            SetState(PlaybackState.Opening);
-            return _player.Play(media);
-        }
-        catch (Exception ex)
-        {
-            Log.Error("Opening media failed: " + path, ex);
-            SetState(PlaybackState.Error);
-            ErrorOccurred?.Invoke(FriendlyErrors.ForOpen(path, ex));
-            return false;
-        }
+        });
+    }
+
+    private void Fail(string message)
+    {
+        SetState(PlaybackState.Error);
+        ErrorOccurred?.Invoke(message);
     }
 
     /// <summary>Reopens the current file at the given position with a new rotation.</summary>
@@ -217,69 +297,67 @@ public sealed class VlcEngine : IDisposable
         return Open(CurrentPath, startMs, _lastOpen with { Rotation = rotation });
     }
 
-    public void Pause() => _player?.SetPause(true);
+    public void Pause() => _queue.Post(p => p.SetPause(true));
 
     public void Resume()
     {
-        if (_player == null) return;
-        if (State == PlaybackState.Paused) _player.SetPause(false);
-        else _player.Play();
-    }
-
-    /// <summary>Stops playback without blocking the UI thread.</summary>
-    public void Stop()
-    {
-        var p = _player;
-        if (p == null) return;
-        ThreadPool.QueueUserWorkItem(_ =>
+        bool wasPaused = State == PlaybackState.Paused;
+        _queue.Post(p =>
         {
-            try { p.Stop(); }
-            catch (Exception ex) { Log.Warn("Stop failed", ex); }
+            if (wasPaused) p.SetPause(false);
+            else p.Play();
         });
     }
 
+    /// <summary>Stops playback. Ordered with every other operation, so it can only affect what was playing when it was requested.</summary>
+    public void Stop() => _queue.Post(p => p.Stop());
+
     public long TimeMs
     {
-        get => _player?.Time ?? 0;
-        set { if (_player != null) _player.Time = Math.Max(0, value); }
+        get => MediaPlayer?.Time ?? 0;
+        set
+        {
+            long ms = Math.Max(0, value);
+            _queue.Post(p => p.Time = ms);
+        }
     }
 
-    public long LengthMs => _player?.Length ?? 0;
+    public long LengthMs => MediaPlayer?.Length ?? 0;
 
-    public float Rate => _player?.Rate ?? 1f;
-    public void SetRate(float rate) => _player?.SetRate(rate);
+    public float Rate => MediaPlayer?.Rate ?? 1f;
+    public void SetRate(float rate) => _queue.Post(p => p.SetRate(rate));
 
     public int Volume
     {
-        get => _player?.Volume ?? 0;
-        set { if (_player != null) _player.Volume = Math.Clamp(value, 0, 100); }
+        get => MediaPlayer?.Volume ?? 0;
+        set { var p = MediaPlayer; if (p != null) p.Volume = Math.Clamp(value, 0, 100); }
     }
 
     public bool Muted
     {
-        get => _player?.Mute ?? false;
-        set { if (_player != null) _player.Mute = value; }
+        get => MediaPlayer?.Mute ?? false;
+        set { var p = MediaPlayer; if (p != null) p.Mute = value; }
     }
 
-    public void NextFrame() => _player?.NextFrame();
+    public void NextFrame() => _queue.Post(p => p.NextFrame());
 
     public bool Snapshot(string path)
     {
-        try { return _player?.TakeSnapshot(0, path, 0, 0) ?? false; }
+        try { return MediaPlayer?.TakeSnapshot(0, path, 0, 0) ?? false; }
         catch (Exception ex) { Log.Warn("Snapshot failed", ex); return false; }
     }
 
     // ------------------------------------------------------------------ tracks
 
-    public int CurrentSubtitleId => _player?.Spu ?? -1;
-    public int CurrentAudioId => _player?.AudioTrack ?? -1;
+    public int CurrentSubtitleId => MediaPlayer?.Spu ?? -1;
+    public int CurrentAudioId => MediaPlayer?.AudioTrack ?? -1;
 
     public List<TrackInfo> GetSubtitleTracks()
     {
         var list = new List<TrackInfo>();
         try
         {
-            var descriptions = _player?.SpuDescription;
+            var descriptions = MediaPlayer?.SpuDescription;
             if (descriptions == null) return list;
             int ordinal = 0;
             foreach (var d in descriptions)
@@ -298,7 +376,7 @@ public sealed class VlcEngine : IDisposable
         var list = new List<TrackInfo>();
         try
         {
-            var descriptions = _player?.AudioTrackDescription;
+            var descriptions = MediaPlayer?.AudioTrackDescription;
             if (descriptions == null) return list;
             int ordinal = 0;
             foreach (var d in descriptions)
@@ -312,26 +390,38 @@ public sealed class VlcEngine : IDisposable
         return list;
     }
 
-    public void SetSubtitle(int id) => _player?.SetSpu(id);
-    public void SetAudioTrack(int id) => _player?.SetAudioTrack(id);
+    public void SetSubtitle(int id) => _queue.Post(p => p.SetSpu(id));
+    public void SetAudioTrack(int id) => _queue.Post(p => p.SetAudioTrack(id));
 
-    public bool AddSubtitleFile(string path, bool select)
-        => _player?.AddSlave(MediaSlaveType.Subtitle, new Uri(path).AbsoluteUri, select) ?? false;
+    /// <summary>Attaches an external subtitle file. The task result is true only when LibVLC actually accepted it.</summary>
+    public Task<bool> AddSubtitleFileAsync(string path, bool select)
+        => _queue.Run(p => SafeAddSlave(p, MediaSlaveType.Subtitle, path, select), false);
 
-    public bool AddAudioFile(string path, bool select)
-        => _player?.AddSlave(MediaSlaveType.Audio, new Uri(path).AbsoluteUri, select) ?? false;
+    /// <summary>Attaches an external audio file to the playing video. The task result is true only when LibVLC accepted it.</summary>
+    public Task<bool> AddAudioFileAsync(string path, bool select)
+        => _queue.Run(p => SafeAddSlave(p, MediaSlaveType.Audio, path, select), false);
 
-    public void SetSubtitleDelayMs(int ms) => _player?.SetSpuDelay(ms * 1000L);
-    public void SetAudioDelayMs(int ms) => _player?.SetAudioDelay(ms * 1000L);
+    private static bool SafeAddSlave(MediaPlayer p, MediaSlaveType type, string path, bool select)
+    {
+        try { return p.AddSlave(type, new Uri(path).AbsoluteUri, select); }
+        catch (Exception ex)
+        {
+            Log.Warn("Adding an external track failed: " + path, ex);
+            return false;
+        }
+    }
+
+    public void SetSubtitleDelayMs(int ms) => _queue.Post(p => p.SetSpuDelay(ms * 1000L));
+    public void SetAudioDelayMs(int ms) => _queue.Post(p => p.SetAudioDelay(ms * 1000L));
 
     // ------------------------------------------------------------------ video
 
-    /// <summary>Native video size (width adjusted for non-square pixels); (0,0) when unknown.</summary>
+    /// <summary>Native video size (width adjusted for non-square pixels); (0,0) when unknown or audio-only.</summary>
     public (int Width, int Height) GetVideoSize()
     {
         try
         {
-            var media = _player?.Media;
+            var media = MediaPlayer?.Media;
             if (media == null) return (0, 0);
             foreach (var t in media.Tracks)
             {
@@ -348,7 +438,7 @@ public sealed class VlcEngine : IDisposable
 
     public void ApplyDisplay(DisplayPlan plan)
     {
-        var p = _player;
+        var p = MediaPlayer;
         if (p == null) return;
         try
         {
@@ -366,7 +456,7 @@ public sealed class VlcEngine : IDisposable
         var list = new List<AudioDeviceInfo>();
         try
         {
-            var devices = _player?.AudioOutputDeviceEnum;
+            var devices = MediaPlayer?.AudioOutputDeviceEnum;
             if (devices == null) return list;
             foreach (var d in devices)
                 if (!string.IsNullOrEmpty(d.DeviceIdentifier))
@@ -379,8 +469,11 @@ public sealed class VlcEngine : IDisposable
     public void SetAudioDevice(string id)
     {
         if (string.IsNullOrEmpty(id)) return;
-        try { _player?.SetOutputDevice(id); }
-        catch (Exception ex) { Log.Warn("Selecting audio device failed", ex); }
+        _queue.Post(p =>
+        {
+            try { p.SetOutputDevice(id); }
+            catch (Exception ex) { Log.Warn("Selecting audio device failed", ex); }
+        });
     }
 
     public static List<string> EqualizerPresetNames()
@@ -398,44 +491,28 @@ public sealed class VlcEngine : IDisposable
     /// <summary>-1 turns the equalizer off (a flat curve is applied).</summary>
     public void SetEqualizerPreset(int preset)
     {
-        if (_player == null) return;
+        var player = MediaPlayer;
+        if (player == null) return;
         try
         {
             var old = _equalizer;
             _equalizer = preset >= 0 ? new Equalizer((uint)preset) : new Equalizer();
-            _player.SetEqualizer(_equalizer);
+            player.SetEqualizer(_equalizer);
             old?.Dispose();
         }
         catch (Exception ex) { Log.Warn("Applying equalizer failed", ex); }
     }
 
-    // ------------------------------------------------------------------ cleanup
+    // ------------------------------------------------------------------ shutdown
 
     public void Dispose()
     {
-        if (_disposed) return;
-        _disposed = true;
-        var p = _player;
-        var l = _libVlc;
-        var e = _equalizer;
-        _player = null;
-        _libVlc = null;
-        _equalizer = null;
-        DisposeNative(p, l, e);
-    }
-
-    private static void DisposeNative(MediaPlayer? player, LibVLC? lib, Equalizer? eq)
-    {
-        if (player == null && lib == null) return;
-        // Native teardown can block; run it off the UI thread with a time limit so closing never hangs.
-        var t = new Thread(() =>
+        lock (_initLock)
         {
-            try { player?.Stop(); } catch { }
-            try { eq?.Dispose(); } catch { }
-            try { player?.Dispose(); } catch { }
-            try { lib?.Dispose(); } catch { }
-        }) { IsBackground = true, Name = "VLC teardown" };
-        t.Start();
-        t.Join(3000);
+            if (_disposed) return;
+            _disposed = true;
+            DetachAndTearDownCurrent();
+        }
+        _queue.Dispose();   // lets the queued teardown finish (bounded wait), then ends the worker thread
     }
 }

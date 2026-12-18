@@ -4,5 +4,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <RootNamespace>VantaPlayer.Core</RootNamespace>
     <AssemblyName>VantaPlayer.Core</AssemblyName>
+    <!-- Pure logic with no external dependencies: every compiler warning is an error. -->
+    <TreatWarningsAsErrors>true</TreatWarningsAsErrors>
   </PropertyGroup>
 </Project>

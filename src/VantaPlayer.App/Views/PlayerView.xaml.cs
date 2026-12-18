@@ -204,6 +204,9 @@ public partial class PlayerView : UserControl
             case nameof(PlayerViewModel.HasError):
                 if (_vm!.HasError) ShowControls();
                 break;
+            case nameof(PlayerViewModel.IsAudioOnly):
+                if (_vm!.IsAudioOnly) ShowControls();   // nothing to look at: keep the controls on screen
+                break;
         }
     }
 
@@ -286,7 +289,7 @@ public partial class PlayerView : UserControl
     private void OnHideTick(object? sender, EventArgs e)
     {
         if (_vm == null || !_controlsVisible) return;
-        bool keepVisible = !_vm.IsPlaying || _vm.HasError || !string.IsNullOrEmpty(_vm.ActiveFlyout)
+        bool keepVisible = !_vm.IsPlaying || _vm.IsAudioOnly || _vm.HasError || !string.IsNullOrEmpty(_vm.ActiveFlyout)
                            || _scrubbing || BottomPanel.IsMouseOver || TopBar.IsMouseOver;
         if (keepVisible) { Ping(); return; }
         if ((DateTime.UtcNow - _lastActivity).TotalSeconds >= _settings.Current.AutoHideSeconds) HideControls();

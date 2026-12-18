@@ -33,6 +33,14 @@ public sealed class PlaybackQueue
         return Current;
     }
 
+    /// <summary>Jumps to an entry. Returns the new current item, or null when the index is out of range (nothing changes).</summary>
+    public string? MoveTo(int index)
+    {
+        if (index < 0 || index >= _items.Count) return null;
+        Index = index;
+        return Current;
+    }
+
     public void Clear()
     {
         _items.Clear();

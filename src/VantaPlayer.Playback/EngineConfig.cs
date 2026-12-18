@@ -60,6 +60,6 @@ public sealed record EngineConfig(
     }
 }
 
-public sealed record EngineOpenOptions(DecodingMode Decoding, int Rotation = 0, bool DisableVlcSubtitleAutodetect = true);
+public sealed record EngineOpenOptions(DecodingMode Decoding, int Rotation = 0, bool DisableVlcSubtitleAutodetect = true, bool AudioOnly = false);
 
 public readonly record struct AudioDeviceInfo(string Id, string Name);

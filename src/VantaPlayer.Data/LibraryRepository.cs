@@ -1,14 +1,18 @@
 using System.Globalization;
 using Microsoft.Data.Sqlite;
+using VantaPlayer.Core.Services;
 using VantaPlayer.Core.Models;
 
 namespace VantaPlayer.Data;
 
-/// <summary>Videos known to the app, their resume positions, favourites and history.</summary>
+/// <summary>One page of library results plus the total number of matching items (so the UI can offer "show more").</summary>
+public sealed record LibraryPage(List<MediaItem> Items, int Total);
+
+/// <summary>Media (video and audio) known to the app, their resume positions, favourites and history.</summary>
 public sealed class LibraryRepository
 {
     private const string Columns =
-        "id, path, title, duration_ms, position_ms, last_played_utc, play_count, is_favorite, is_completed, added_utc";
+        "id, path, title, duration_ms, position_ms, last_played_utc, play_count, is_favorite, is_completed, added_utc, media_kind";
 
     private readonly SqliteDatabase _db;
 
@@ -23,8 +27,8 @@ public sealed class LibraryRepository
     public MediaItem UpsertItem(string path)
     {
         _db.Execute(
-            "INSERT OR IGNORE INTO media_items(path, title, added_utc) VALUES(@p, @t, @a);",
-            ("@p", path), ("@t", TitleFromPath(path)), ("@a", Now()));
+            "INSERT OR IGNORE INTO media_items(path, title, added_utc, media_kind) VALUES(@p, @t, @a, @k);",
+            ("@p", path), ("@t", TitleFromPath(path)), ("@a", Now()), ("@k", (int)MediaFileTypes.KindOf(path)));
         return GetByPath(path)!;
     }
 
@@ -35,8 +39,8 @@ public sealed class LibraryRepository
         {
             var now = Now();
             foreach (var p in paths)
-                _db.Execute("INSERT OR IGNORE INTO media_items(path, title, added_utc) VALUES(@p, @t, @a);",
-                    ("@p", p), ("@t", TitleFromPath(p)), ("@a", now));
+                _db.Execute("INSERT OR IGNORE INTO media_items(path, title, added_utc, media_kind) VALUES(@p, @t, @a, @k);",
+                    ("@p", p), ("@t", TitleFromPath(p)), ("@a", now), ("@k", (int)MediaFileTypes.KindOf(p)));
         });
     }
 
@@ -78,30 +82,36 @@ public sealed class LibraryRepository
                         WHERE last_played_utc IS NOT NULL
                         ORDER BY last_played_utc DESC LIMIT @l;", Read, ("@l", limit));
 
-    public List<MediaItem> GetFavorites(string? search = null, string sort = "Name")
-        => Query("is_favorite = 1", search, sort);
+    public LibraryPage GetFavoritesPage(string? search, string sort, int offset, int limit)
+        => Page("is_favorite = 1", search, sort, offset, limit);
 
-    public List<MediaItem> GetLibrary(string? search = null, string sort = "Name")
-        => Query("1 = 1", search, sort);
+    public LibraryPage GetLibraryPage(string? search, string sort, int offset, int limit)
+        => Page("1 = 1", search, sort, offset, limit);
 
-    private List<MediaItem> Query(string where, string? search, string sort)
+    /// <summary>Every favourite (no paging) - for small exports and tests.</summary>
+    public List<MediaItem> GetAllFavorites() => GetFavoritesPage(null, "Name", 0, int.MaxValue).Items;
+
+    private LibraryPage Page(string where, string? search, string sort, int offset, int limit)
     {
-        var order = sort switch
-        {
-            "Date" => "COALESCE(last_played_utc, added_utc) DESC",
-            _ => "title COLLATE NOCASE ASC"
-        };
-        var sql = $"SELECT {Columns} FROM media_items WHERE {where}";
+        // Natural order: "Episode 2" before "Episode 10". The id tie-breaker keeps pages stable.
+        var order = sort == "Date"
+            ? "COALESCE(last_played_utc, added_utc) DESC, id DESC"
+            : "title COLLATE NATURAL ASC, id ASC";
+
+        var filter = where;
         var args = new List<(string, object?)>();
         if (!string.IsNullOrWhiteSpace(search))
         {
-            sql += " AND (title LIKE @s ESCAPE '\\' OR path LIKE @s ESCAPE '\\')";
+            filter += " AND (title LIKE @s ESCAPE '\\' OR path LIKE @s ESCAPE '\\')";
             args.Add(("@s", "%" + search.Trim().Replace("\\", "\\\\").Replace("%", "\\%").Replace("_", "\\_") + "%"));
         }
-        sql += $" ORDER BY {order} LIMIT 500;";
-        var list = _db.Query(sql, Read, args.ToArray());
-        if (sort != "Date") return list.OrderBy(i => i.Title, VantaPlayer.Core.Services.NaturalStringComparer.Instance).ToList();
-        return list;
+
+        int total = (int)_db.Scalar<long>($"SELECT COUNT(*) FROM media_items WHERE {filter};", args.ToArray());
+
+        var pageArgs = new List<(string, object?)>(args) { ("@l", Math.Max(0, limit)), ("@o", Math.Max(0, offset)) };
+        var items = _db.Query($"SELECT {Columns} FROM media_items WHERE {filter} ORDER BY {order} LIMIT @l OFFSET @o;",
+            Read, pageArgs.ToArray());
+        return new LibraryPage(items, total);
     }
 
     public void SetFavorite(string path, bool favorite)
@@ -136,7 +146,8 @@ public sealed class LibraryRepository
         PlayCount = r.GetInt32(6),
         IsFavorite = r.GetInt32(7) != 0,
         IsCompleted = r.GetInt32(8) != 0,
-        AddedUtc = ParseDate(r.GetString(9))
+        AddedUtc = ParseDate(r.GetString(9)),
+        Kind = r.GetInt32(10) == 1 ? MediaKind.Audio : MediaKind.Video
     };
 
     private static DateTime ParseDate(string s)

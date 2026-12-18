@@ -19,9 +19,11 @@ public static class DisplayMath
     {
         string? aspect = IsPreset(aspectPreset, "Default") ? aspectPreset : null;
         string? crop = IsPreset(cropPreset, "None") ? cropPreset : null;
+        if (crop != null) aspect = null;   // the two presets are mutually exclusive; a crop takes precedence
         zoom = Math.Clamp(zoom, MinZoom, MaxZoom);
         bool zoomed = Math.Abs(zoom - 1.0) > 0.001;
 
+        if (mode != DisplayMode.Fit) { aspect = null; crop = null; }
         if (videoW <= 0 || videoH <= 0 || viewW <= 0 || viewH <= 0)
             return new DisplayPlan(aspect, crop, 0f);
 
@@ -51,7 +53,8 @@ public static class DisplayMath
                 // Force the display shape to the window's shape. Zoom is not supported while stretched.
                 return new DisplayPlan(Ratio(viewW, viewH), null, 0f);
             case DisplayMode.Original:
-                return new DisplayPlan(aspect, crop, (float)(1.0 * zoom));
+                // Presets belong to Fit only; Original is always native pixels.
+                return new DisplayPlan(null, null, (float)(1.0 * zoom));
             default:
                 return new DisplayPlan(null, null, 0f);
         }

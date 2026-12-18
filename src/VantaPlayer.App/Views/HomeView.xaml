@@ -19,7 +19,18 @@
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
                     <Border Width="42" Height="42" CornerRadius="12" Background="#14FFFFFF" VerticalAlignment="Top">
-                        <c:VIcon Data="{StaticResource Icon.Film}" Width="20" Height="20" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <c:VIcon Width="20" Height="20" Foreground="{DynamicResource TextSecondaryBrush}">
+                            <c:VIcon.Style>
+                                <Style TargetType="c:VIcon">
+                                    <Setter Property="Data" Value="{StaticResource Icon.Film}"/>
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsAudio}" Value="True">
+                                            <Setter Property="Data" Value="{StaticResource Icon.Music}"/>
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </c:VIcon.Style>
+                        </c:VIcon>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="13,0,6,0">
                         <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
@@ -91,7 +102,7 @@
                     </Grid.ColumnDefinitions>
                     <StackPanel VerticalAlignment="Center">
                         <TextBlock Text="{Binding Greeting}" Style="{StaticResource DisplayText}"/>
-                        <TextBlock Text="Open a video, or drop files, folders and subtitles anywhere in this window."
+                        <TextBlock Text="Open a video or song, or drop files, folders and subtitles anywhere in this window."
                                    Style="{StaticResource SecondaryText}" FontSize="14.5" Margin="0,8,0,0" MaxWidth="460"/>
                         <StackPanel Orientation="Horizontal" Margin="0,26,0,0">
                             <Button Style="{StaticResource PrimaryButton}" Command="{Binding OpenVideoCommand}" ToolTip="Ctrl+O">
@@ -112,8 +123,8 @@
                         <Rectangle RadiusX="20" RadiusY="20" Stroke="#33FFFFFF" StrokeThickness="1.2" StrokeDashArray="4 4"/>
                         <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
                             <c:VIcon Data="{StaticResource Icon.Upload}" Width="30" Height="30" Foreground="{DynamicResource TextSecondaryBrush}" HorizontalAlignment="Center"/>
-                            <TextBlock Text="Drop videos here" FontSize="13.5" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
-                            <TextBlock Text="MP4, MKV, AVI, MOV and more" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
+                            <TextBlock Text="Drop videos or music here" FontSize="13.5" Margin="0,12,0,0" HorizontalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <TextBlock Text="MP4, MKV, MP3, FLAC and more" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,3,0,0"/>
                         </StackPanel>
                     </Grid>
                 </Grid>
@@ -199,7 +210,10 @@
                 <!-- Library / Favourites list -->
                 <StackPanel Visibility="{Binding ShowLibraryList, Converter={StaticResource BoolToVis}}">
                     <ItemsControl ItemsSource="{Binding LibraryItems}" ItemTemplate="{StaticResource MediaCard}" ItemsPanel="{StaticResource WrapPanelTemplate}"/>
-                    <TextBlock Text="Nothing matches yet. Videos you open or scan from a folder appear here." Style="{StaticResource MutedText}" Margin="2,4,0,0"
+                    <Button Style="{StaticResource GlassButton}" HorizontalAlignment="Center" Margin="0,8,0,0" Padding="22,10"
+                            Command="{Binding LoadMoreCommand}" Content="{Binding LoadMoreText}"
+                            Visibility="{Binding CanLoadMore, Converter={StaticResource BoolToVis}}"/>
+                    <TextBlock Text="Nothing matches yet. Videos and music you open or scan from a folder appear here." Style="{StaticResource MutedText}" Margin="2,4,0,0"
                                Visibility="{Binding LibraryItems.Count, Converter={StaticResource CountToVis}, ConverterParameter=invert}"/>
                 </StackPanel>
 

@@ -1,131 +1,217 @@
 <#
-  VANTA Player - one-command Windows build.
+  VANTA Player - one-command Windows release build.
 
-  Restores packages, builds in Release, runs the unit tests, publishes a self-contained win-x64 app,
-  bundles and verifies the native VLC files, and produces:
-      artifacts/VANTA-Setup.exe       (installer)
-      artifacts/VANTA-Portable.zip    (no installation needed)
-      artifacts/VANTA-Project.zip     (clean source code)
+  Restores packages, builds in Release, RUNS THE UNIT TESTS (a failure stops the build), publishes a self-contained
+  win-x64 app, bundles and verifies the native VLC files, and produces:
+      artifacts/VANTA-Setup.exe       installer
+      artifacts/VANTA-Portable.zip    no installation needed
+      artifacts/VANTA-Project.zip     clean source code
 
-  It runs automatically on GitHub (see .github/workflows/build-windows.yml).
-  Locally (optional): install the .NET 10 SDK and Inno Setup 6, then run:
-      pwsh ./scripts/build-windows.ps1
+  Nothing is packaged unless restore, build and tests all succeeded. Logs are always kept in artifacts/logs.
+  Runs automatically on GitHub (.github/workflows/build-windows.yml). Locally (optional): install the .NET 10 SDK and
+  Inno Setup 6, then run:  pwsh ./scripts/build-windows.ps1
 #>
 [CmdletBinding()]
 param(
     [string]$Configuration = 'Release',
+    # Local convenience only. The release build in GitHub Actions never allows skipping tests.
     [switch]$SkipTests,
     [switch]$SkipInstaller
 )
 
-# Native tools print warnings to stderr; we check exit codes ourselves instead of stopping on them.
-$ErrorActionPreference = 'Continue'
+# PowerShell cmdlet failures stop the script. Native programs (dotnet, ISCC) are run through Invoke-Native, which
+# checks their exit code and does not treat warnings written to stderr as failures.
+$ErrorActionPreference = 'Stop'
 $ProgressPreference = 'SilentlyContinue'
 
 $root = (Resolve-Path (Join-Path $PSScriptRoot '..')).Path
 Set-Location $root
+. (Join-Path $PSScriptRoot 'BuildHelpers.ps1')
+
+$inCI = [bool]$env:GITHUB_ACTIONS
+if ($SkipTests -and $inCI) { throw 'Skipping tests is not allowed in the release build (GitHub Actions).' }
 
 $art     = Join-Path $root 'artifacts'
 $logs    = Join-Path $art 'logs'
 $publish = Join-Path $art 'publish'
 $stage   = Join-Path $art 'stage'
+$lockOut = Join-Path $art 'lockfiles'
 $sln     = Join-Path $root 'VantaPlayer.sln'
 $app     = Join-Path $root 'src/VantaPlayer.App/VantaPlayer.App.csproj'
 $tests   = Join-Path $root 'tests/VantaPlayer.Tests/VantaPlayer.Tests.csproj'
 
-if (Test-Path $art) { Remove-Item $art -Recurse -Force }
+if (Test-Path -LiteralPath $art) { Remove-Item -LiteralPath $art -Recurse -Force }
 New-Item -ItemType Directory -Path $logs, $publish, $stage -Force | Out-Null
 
 $version = '1.0.0'
-$props = Get-Content (Join-Path $root 'Directory.Build.props') -Raw
+$props = Get-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Raw
 if ($props -match '<Version>([^<]+)</Version>') { $version = $Matches[1] }
 
-$script:summary = New-Object System.Collections.Generic.List[string]
-$script:testsFailed = $false
+$setupExe    = Join-Path $art 'VANTA-Setup.exe'
+$portableZip = Join-Path $art 'VANTA-Portable.zip'
+$projectZip  = Join-Path $art 'VANTA-Project.zip'
 
-function Add-Summary([string]$text) {
-    $script:summary.Add($text)
-    if ($env:GITHUB_STEP_SUMMARY) { Add-Content -Path $env:GITHUB_STEP_SUMMARY -Value $text }
+# ---------------------------------------------------------------- reporting
+
+$script:stages = [ordered]@{}
+function Set-Stage([string]$Name, [string]$Status, [string]$Detail = '') {
+    $script:stages[$Name] = [pscustomobject]@{ Status = $Status; Detail = $Detail }
 }
 
-function Save-Errors([string]$logFile) {
-    # Pull compiler/MSBuild errors out of the log so they can be copied from the run summary page.
-    if (-not (Test-Path $logFile)) { return }
-    $errs = Select-String -Path $logFile -Pattern '\berror\b\s*[A-Za-z]*\d*\s*:|: error |error [A-Z]{2,}\d+' -CaseSensitive:$false |
-            ForEach-Object { $_.Line.Trim() } | Select-Object -Unique | Select-Object -First 80
-    if (-not $errs) { $errs = Get-Content $logFile -Tail 60 }
-    $errFile = Join-Path $logs 'errors.txt'
-    $errs | Set-Content -Path $errFile
-    Add-Summary '### Build errors (copy these and send them back)'
+function Add-Summary([string]$Text) {
+    if ($env:GITHUB_STEP_SUMMARY) { Add-Content -LiteralPath $env:GITHUB_STEP_SUMMARY -Value $Text }
+    else { Write-Host $Text }
+}
+
+function Write-StageTable {
+    Add-Summary '| Stage | Result | Details |'
+    Add-Summary '|---|---|---|'
+    foreach ($k in $script:stages.Keys) {
+        $s = $script:stages[$k]
+        $icon = switch ($s.Status) { 'passed' { 'PASSED' } 'FAILED' { 'FAILED' } 'skipped' { 'skipped' } default { $s.Status } }
+        Add-Summary ("| {0} | {1} | {2} |" -f $k, $icon, $s.Detail)
+    }
+}
+
+function Save-ErrorSummary([string]$LogFile) {
+    $errs = Get-ErrorLines -LogFile $LogFile
+    if ($errs.Count -eq 0) { return }
+    $errs | Set-Content -LiteralPath (Join-Path $logs 'errors.txt')
+    Add-Summary ''
+    Add-Summary '### Errors (copy these and send them back)'
     Add-Summary '```'
     foreach ($l in $errs) { Add-Summary $l }
     Add-Summary '```'
 }
 
-function Invoke-Step([string]$Name, [string]$LogName, [scriptblock]$Action) {
+function Invoke-Native {
+    <# Runs a native tool, logs all output, and fails if the exit code is not 0. stderr text is NOT a failure by itself. #>
+    param([string]$Name, [string]$LogName, [scriptblock]$Command)
     Write-Host "::group::$Name"
     $sw = [Diagnostics.Stopwatch]::StartNew()
     $log = Join-Path $logs "$LogName.log"
-    $global:LASTEXITCODE = 0
-    & $Action 2>&1 | Tee-Object -FilePath $log | Out-Host
-    $code = $LASTEXITCODE
-    Write-Host "::endgroup::"
+    $prev = $ErrorActionPreference
+    $ErrorActionPreference = 'Continue'
+    $code = 0
+    try {
+        $global:LASTEXITCODE = 0
+        & $Command 2>&1 | Tee-Object -FilePath $log | Out-Host
+        $code = $LASTEXITCODE
+    }
+    finally { $ErrorActionPreference = $prev }
+    Write-Host '::endgroup::'
+    if ($null -eq $code) { $code = 0 }
     if ($code -ne 0) {
-        Save-Errors $log
-        throw "$Name failed (exit code $code). See the 'Build errors' list in the run summary."
+        Save-ErrorSummary $log
+        throw "$Name failed (exit code $code)."
     }
     Write-Host ("OK: {0} ({1:n0}s)" -f $Name, $sw.Elapsed.TotalSeconds)
+    return $log
 }
 
+# ---------------------------------------------------------------- build
+
+$failed = $false
 try {
-    Add-Summary "## VANTA Player $version build"
+    Add-Summary "## VANTA Player $version - Windows build"
 
-    Invoke-Step 'Environment' 'environment' { dotnet --info }
+    # ---- environment
+    [void](Invoke-Native 'Environment' 'environment' { dotnet --info })
 
-    Invoke-Step 'Restore NuGet packages' 'restore' { dotnet restore $sln --nologo }
-    # Record the exact package versions that were resolved (the project uses floating patch versions).
-    dotnet list $app package 2>&1 | Out-File (Join-Path $logs 'packages.txt')
+    # ---- restore (locked when lock files exist)
+    $projectsWithPackages = Get-ChildItem -Path (Join-Path $root 'src'), (Join-Path $root 'tests') -Recurse -Filter *.csproj |
+        Where-Object { (Get-Content -LiteralPath $_.FullName -Raw) -match '<PackageReference' }
+    $missingLocks = @($projectsWithPackages | Where-Object { -not (Test-Path (Join-Path $_.DirectoryName 'packages.lock.json')) })
+    $locked = ($missingLocks.Count -eq 0 -and $projectsWithPackages.Count -gt 0)
+    if ($locked) {
+        [void](Invoke-Native 'Restore NuGet packages (locked)' 'restore' { dotnet restore $sln --locked-mode --nologo })
+        Set-Stage 'Restore' 'passed' 'locked mode (exact versions from packages.lock.json)'
+    }
+    else {
+        [void](Invoke-Native 'Restore NuGet packages' 'restore' { dotnet restore $sln --nologo })
+        Set-Stage 'Restore' 'passed' 'lock files not committed yet - see the "nuget-lockfiles" download'
+        New-Item -ItemType Directory -Path $lockOut -Force | Out-Null
+        $copiedLocks = 0
+        foreach ($p in $projectsWithPackages) {
+            $lf = Join-Path $p.DirectoryName 'packages.lock.json'
+            if (Test-Path -LiteralPath $lf) {
+                $rel = $lf.Substring($root.Length).TrimStart('\', '/')
+                $dest = Join-Path $lockOut $rel
+                New-Item -ItemType Directory -Path (Split-Path $dest) -Force | Out-Null
+                Copy-Item -LiteralPath $lf -Destination $dest
+                $copiedLocks++
+            }
+        }
+        if ($copiedLocks -gt 0) { Add-Summary '> NuGet lock files were generated. Download **nuget-lockfiles** and add its files to the repository (same folders) to pin exact package versions. Later builds then restore in locked mode.' }
+    }
+    $pkgText = & dotnet list $app package 2>&1 | Out-String
+    Set-Content -LiteralPath (Join-Path $logs 'packages.txt') -Value $pkgText
 
-    Invoke-Step 'Build (Release)' 'build' {
-        dotnet build $sln -c $Configuration --no-restore --nologo -v minimal -p:TreatWarningsAsErrors=false
+    # ---- build
+    $buildLog = Invoke-Native 'Build (Release)' 'build' {
+        dotnet build $sln -c $Configuration --no-restore --nologo -v minimal
+    }
+    $warnings = Get-WarningLines -LogFile $buildLog
+    Set-Stage 'Build' 'passed' ("{0} distinct warning(s), reviewed below" -f $warnings.Count)
+    if ($warnings.Count -gt 0) {
+        $warnings | Set-Content -LiteralPath (Join-Path $logs 'warnings.txt')
+        Add-Summary ''
+        Add-Summary '<details><summary>Compiler / NuGet warnings (please review)</summary>'
+        Add-Summary ''
+        Add-Summary '```'
+        foreach ($w in ($warnings | Select-Object -First 40)) { Add-Summary $w }
+        Add-Summary '```'
+        Add-Summary '</details>'
     }
 
-    if (-not $SkipTests) {
-        $global:LASTEXITCODE = 0
-        Write-Host '::group::Unit tests'
-        dotnet test $tests -c $Configuration --no-build --nologo `
-            --logger "trx;LogFileName=test-results.trx" --results-directory $logs 2>&1 |
-            Tee-Object -FilePath (Join-Path $logs 'tests.log') | Out-Host
-        $testCode = $LASTEXITCODE
-        Write-Host '::endgroup::'
-
+    # ---- tests (always run in release builds; any failure, or missing results, stops the build)
+    if ($SkipTests) {
+        Set-Stage 'Tests' 'skipped' 'skipped on request (local build only)'
+    }
+    else {
         $trx = Join-Path $logs 'test-results.trx'
-        if (Test-Path $trx) {
-            [xml]$x = Get-Content $trx
-            $c = $x.TestRun.ResultSummary.Counters
-            Add-Summary ("**Unit tests:** {0} total, {1} passed, {2} failed" -f $c.total, $c.passed, $c.failed)
-        } else {
-            Add-Summary '**Unit tests:** could not be run (see tests.log)'
+        $testLog = Join-Path $logs 'tests.log'
+        $prev = $ErrorActionPreference
+        $ErrorActionPreference = 'Continue'
+        try {
+            $global:LASTEXITCODE = 0
+            Write-Host '::group::Unit tests'
+            & dotnet test $tests -c $Configuration --no-build --nologo --logger 'trx;LogFileName=test-results.trx' --results-directory $logs 2>&1 |
+                Tee-Object -FilePath $testLog | Out-Host
+            $testCode = $LASTEXITCODE
+            Write-Host '::endgroup::'
         }
-        if ($testCode -ne 0) {
-            $script:testsFailed = $true
-            Write-Host "::warning title=Unit tests failed::Some tests failed. The app was still packaged; send the test log back for a fix."
-            Save-Errors (Join-Path $logs 'tests.log')
+        finally { $ErrorActionPreference = $prev }
+
+        $sum = Get-TrxSummary -Path $trx
+        if ($null -eq $sum) {
+            Set-Stage 'Tests' 'FAILED' 'no test results were produced (the tests could not run)'
+            Save-ErrorSummary $testLog
+            throw 'Unit tests could not be executed: no test result file was generated.'
         }
-    } else {
-        Add-Summary '**Unit tests:** skipped'
+        if ($sum.Total -le 0 -or $sum.Executed -le 0) {
+            Set-Stage 'Tests' 'FAILED' 'zero tests were executed'
+            throw 'No unit tests were executed.'
+        }
+        if ($sum.Failed -gt 0 -or $testCode -ne 0) {
+            Set-Stage 'Tests' 'FAILED' ("{0} failed of {1}" -f $sum.Failed, $sum.Total)
+            Save-ErrorSummary $testLog
+            throw ("Unit tests failed: {0} of {1} tests failed (exit code {2})." -f $sum.Failed, $sum.Total, $testCode)
+        }
+        Set-Stage 'Tests' 'passed' ("{0} of {1} tests passed" -f $sum.Passed, $sum.Total)
     }
 
-    Invoke-Step 'Publish win-x64 (self-contained)' 'publish' {
+    # ---- publish
+    [void](Invoke-Native 'Publish win-x64 (self-contained)' 'publish' {
         dotnet publish $app -c $Configuration -r win-x64 --self-contained true -o $publish `
             -p:PublishSingleFile=false -p:DebugType=none -p:DebugSymbols=false --nologo -v minimal
-    }
+    })
+    Set-Stage 'Publish' 'passed' 'self-contained win-x64'
 
-    # ---- make sure LibVLC really is bundled (the managed exe alone cannot play anything) ----
-    Write-Host '::group::Verify bundle'
+    # ---- LibVLC must really be bundled: the managed exe alone cannot play anything
     $libvlcDir = Join-Path $publish 'libvlc/win-x64'
-    if (-not (Test-Path (Join-Path $libvlcDir 'libvlc.dll'))) {
-        Write-Host 'libvlc not found in publish output; copying it from the NuGet package cache.'
+    if (-not (Test-Path -LiteralPath (Join-Path $libvlcDir 'libvlc.dll'))) {
+        Write-Host 'libvlc not found in the publish output; copying it from the NuGet package cache.'
         $pkgRoot = Join-Path $env:USERPROFILE '.nuget/packages/videolan.libvlc.windows'
         $found = Get-ChildItem -Path $pkgRoot -Recurse -Filter 'libvlc.dll' -ErrorAction SilentlyContinue |
                  Where-Object { $_.FullName -match 'x64' } | Select-Object -First 1
@@ -134,36 +220,32 @@ try {
             Copy-Item -Path (Join-Path $found.DirectoryName '*') -Destination $libvlcDir -Recurse -Force
         }
     }
-    # The 32-bit copy is not needed and doubles the size.
     $x86 = Join-Path $publish 'libvlc/win-x86'
-    if (Test-Path $x86) { Remove-Item $x86 -Recurse -Force }
+    if (Test-Path -LiteralPath $x86) { Remove-Item -LiteralPath $x86 -Recurse -Force }
 
     $required = @(
         'VantaPlayer.exe', 'VantaPlayer.dll', 'VantaPlayer.Core.dll', 'VantaPlayer.Data.dll', 'VantaPlayer.Playback.dll',
         'LibVLCSharp.dll', 'LibVLCSharp.WPF.dll', 'Microsoft.Data.Sqlite.dll', 'THIRD-PARTY-LICENSES.md',
         'libvlc/win-x64/libvlc.dll', 'libvlc/win-x64/libvlccore.dll'
     )
-    $missing = @()
-    foreach ($r in $required) { if (-not (Test-Path (Join-Path $publish $r))) { $missing += $r } }
+    $missing = New-Object System.Collections.Generic.List[string]
+    foreach ($r in $required) { if (-not (Test-Path -LiteralPath (Join-Path $publish $r))) { $missing.Add($r) } }
     $pluginCount = 0
     $pluginDir = Join-Path $libvlcDir 'plugins'
-    if (Test-Path $pluginDir) { $pluginCount = (Get-ChildItem $pluginDir -Recurse -File).Count }
-    if ($pluginCount -lt 100) { $missing += "libvlc/win-x64/plugins (only $pluginCount files)" }
-    if (-not (Get-ChildItem $publish -Recurse -Filter 'e_sqlite3.dll' -ErrorAction SilentlyContinue)) { $missing += 'e_sqlite3.dll' }
-    Write-Host '::endgroup::'
+    if (Test-Path -LiteralPath $pluginDir) { $pluginCount = @(Get-ChildItem -LiteralPath $pluginDir -Recurse -File).Count }
+    if ($pluginCount -lt 100) { $missing.Add("libvlc/win-x64/plugins (only $pluginCount files)") }
+    if (-not (Get-ChildItem -Path $publish -Recurse -Filter 'e_sqlite3.dll' -ErrorAction SilentlyContinue)) { $missing.Add('e_sqlite3.dll') }
     if ($missing.Count -gt 0) {
-        $msg = 'The published app is missing required files: ' + ($missing -join ', ')
-        Add-Summary "### Bundle check FAILED`n$msg"
-        throw $msg
+        Set-Stage 'Native files' 'FAILED' ('missing: ' + ($missing -join ', '))
+        throw ('The published app is missing required files: ' + ($missing -join ', '))
     }
-    $pubSize = (Get-ChildItem $publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB
-    Add-Summary ("**Bundle check:** passed (libvlc plugins: {0} files, app folder {1:n0} MB)" -f $pluginCount, $pubSize)
+    $pubMb = [math]::Round(((Get-ChildItem -LiteralPath $publish -Recurse -File | Measure-Object Length -Sum).Sum / 1MB), 0)
+    Set-Stage 'Native files' 'passed' ("LibVLC plugins: {0} files; app folder {1} MB" -f $pluginCount, $pubMb)
 
-    # ---- Portable ZIP ----
-    Write-Host '::group::Portable ZIP'
+    # ---- portable zip
     $portable = Join-Path $stage 'VANTA-Portable'
-    Copy-Item $publish $portable -Recurse
-    @"
+    Copy-Item -LiteralPath $publish -Destination $portable -Recurse
+    $portableReadme = @"
 VANTA Player $version - portable edition
 =======================================
 1. Extract this whole folder anywhere (for example your Desktop).
@@ -172,38 +254,30 @@ VANTA Player $version - portable edition
 Nothing is installed. Your library, history and settings are stored in
 %LOCALAPPDATA%\VantaPlayer - never inside this folder.
 Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
-"@ | Set-Content (Join-Path $portable 'README-PORTABLE.txt')
+"@
+    Set-Content -LiteralPath (Join-Path $portable 'README-PORTABLE.txt') -Value $portableReadme
     Add-Type -AssemblyName System.IO.Compression.FileSystem
-    $portableZip = Join-Path $art 'VANTA-Portable.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($portable, $portableZip, [IO.Compression.CompressionLevel]::Optimal, $true)
-    Write-Host '::endgroup::'
 
-    # ---- Installer ----
-    if (-not $SkipInstaller) {
-        Write-Host '::group::Installer (Inno Setup)'
-        $iscc = @(
-            "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-            "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
-        ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+    # ---- installer
+    if ($SkipInstaller) {
+        Set-Stage 'Installer' 'skipped' 'skipped on request (local build only)'
+    }
+    else {
+        $isccCandidates = @("${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe", "${env:ProgramFiles}\Inno Setup 6\ISCC.exe")
+        $iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
         if (-not $iscc) {
-            Write-Host 'Inno Setup not found; installing it with Chocolatey...'
-            choco install innosetup -y --no-progress 2>&1 | Out-Host
-            $iscc = @(
-                "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe",
-                "${env:ProgramFiles}\Inno Setup 6\ISCC.exe"
-            ) | Where-Object { $_ -and (Test-Path $_) } | Select-Object -First 1
+            [void](Invoke-Native 'Install Inno Setup' 'inno-install' { choco install innosetup -y --no-progress })
+            $iscc = $isccCandidates | Where-Object { $_ -and (Test-Path -LiteralPath $_) } | Select-Object -First 1
         }
         if (-not $iscc) { throw 'Inno Setup (ISCC.exe) could not be found or installed.' }
-
-        $global:LASTEXITCODE = 0
-        & $iscc "/DAppVersion=$version" "/DPublishDir=$publish" "/O$art" "/FVANTA-Setup" (Join-Path $root 'installer/vanta.iss') 2>&1 |
-            Tee-Object -FilePath (Join-Path $logs 'installer.log') | Out-Host
-        if ($LASTEXITCODE -ne 0) { Save-Errors (Join-Path $logs 'installer.log'); throw "Installer build failed (exit code $LASTEXITCODE)." }
-        Write-Host '::endgroup::'
+        $iss = Join-Path $root 'installer/vanta.iss'
+        [void](Invoke-Native 'Installer (Inno Setup)' 'installer' {
+            & $iscc "/DAppVersion=$version" "/DPublishDir=$publish" "/O$art" '/FVANTA-Setup' $iss
+        })
     }
 
-    # ---- Source ZIP (clean: no bin/obj/artifacts) ----
-    Write-Host '::group::Source ZIP'
+    # ---- source zip (no bin/obj/artifacts)
     $srcStage = Join-Path $stage 'VantaPlayer'
     $exclude = @('bin', 'obj', 'artifacts', '.git', '.vs', 'TestResults', 'node_modules')
     function Copy-Clean([string]$from, [string]$to) {
@@ -212,36 +286,70 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
             if ($item.PSIsContainer) {
                 if ($exclude -contains $item.Name) { continue }
                 Copy-Clean $item.FullName (Join-Path $to $item.Name)
-            } else {
-                Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $to $item.Name)
             }
+            else { Copy-Item -LiteralPath $item.FullName -Destination (Join-Path $to $item.Name) }
         }
     }
     Copy-Clean $root $srcStage
-    $projectZip = Join-Path $art 'VANTA-Project.zip'
     [IO.Compression.ZipFile]::CreateFromDirectory($srcStage, $projectZip, [IO.Compression.CompressionLevel]::Optimal, $true)
-    Write-Host '::endgroup::'
+    Set-Stage 'Packaging' 'passed' 'portable zip, installer and source zip created'
 
-    # ---- Final report ----
-    Add-Summary '### Downloads'
-    $ok = $true
-    foreach ($f in @('VANTA-Setup.exe', 'VANTA-Portable.zip', 'VANTA-Project.zip')) {
-        $p = Join-Path $art $f
-        if ($SkipInstaller -and $f -eq 'VANTA-Setup.exe') { continue }
-        if (Test-Path $p) { Add-Summary ("- {0}: {1:n1} MB" -f $f, ((Get-Item $p).Length / 1MB)) }
-        else { Add-Summary "- $f: MISSING"; $ok = $false }
+    # ---- verify every output before declaring success
+    $problems = New-Object System.Collections.Generic.List[string]
+    try {
+        Assert-OutputFile $portableZip (20MB)
+        $miss = Test-ZipContains -ZipPath $portableZip -Prefix 'VANTA-Portable/' -Required @(
+            'VantaPlayer.exe', 'VantaPlayer.dll', 'libvlc/win-x64/libvlc.dll', 'libvlc/win-x64/libvlccore.dll', 'README-PORTABLE.txt', 'THIRD-PARTY-LICENSES.md')
+        foreach ($m in $miss) { $problems.Add("Portable ZIP is missing $m") }
+        $pluginsInZip = Get-ZipEntryCount -ZipPath $portableZip -UnderPrefix 'VANTA-Portable/libvlc/win-x64/plugins/'
+        if ($pluginsInZip -lt 100) { $problems.Add("Portable ZIP contains only $pluginsInZip VLC plugin files") }
     }
-    if ($script:testsFailed) { Add-Summary '> Some unit tests failed. The files were still created. Please send the test log back so it can be fixed.' }
-    Add-Summary '> Compilation and packaging do not prove playback works. Test the app on your laptop and report what you find.'
-    if (-not $ok) { throw 'One or more output files are missing.' }
+    catch { $problems.Add($_.Exception.Message) }
+    try {
+        Assert-OutputFile $projectZip (50KB)
+        $miss = Test-ZipContains -ZipPath $projectZip -Prefix 'VantaPlayer/' -Required @(
+            'VantaPlayer.sln', 'Directory.Build.props', '.github/workflows/build-windows.yml', 'scripts/build-windows.ps1',
+            'installer/vanta.iss', 'src/VantaPlayer.App/VantaPlayer.App.csproj', 'tests/VantaPlayer.Tests/VantaPlayer.Tests.csproj')
+        foreach ($m in $miss) { $problems.Add("Source ZIP is missing $m") }
+    }
+    catch { $problems.Add($_.Exception.Message) }
+    if (-not $SkipInstaller) {
+        try {
+            Assert-OutputFile $setupExe (20MB)
+            $head = [IO.File]::ReadAllBytes($setupExe)[0..1]
+            if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) { $problems.Add('VANTA-Setup.exe is not a valid Windows executable (no MZ header).') }
+        }
+        catch { $problems.Add($_.Exception.Message) }
+    }
+    if ($problems.Count -gt 0) {
+        Set-Stage 'Artifact check' 'FAILED' ($problems -join '; ')
+        throw ('Output verification failed: ' + ($problems -join '; '))
+    }
+    $sizes = @($setupExe, $portableZip, $projectZip) | Where-Object { Test-Path -LiteralPath $_ } |
+        ForEach-Object { '{0} {1:n1} MB' -f (Split-Path $_ -Leaf), ((Get-Item -LiteralPath $_).Length / 1MB) }
+    Set-Stage 'Artifact check' 'passed' ($sizes -join ', ')
 
-    # Clean up large intermediate folders (artifact upload only needs the three files and the logs).
-    Remove-Item $stage -Recurse -Force -ErrorAction SilentlyContinue
-    Remove-Item $publish -Recurse -Force -ErrorAction SilentlyContinue
-    Write-Host 'Build finished successfully.'
+    Remove-Item -LiteralPath $stage -Recurse -Force -ErrorAction SilentlyContinue
+    Remove-Item -LiteralPath $publish -Recurse -Force -ErrorAction SilentlyContinue
 }
 catch {
-    Write-Host "::error title=Build failed::$($_.Exception.Message)"
-    Add-Summary "### Build failed`n$($_.Exception.Message)"
-    exit 1
+    $failed = $true
+    $msg = $_.Exception.Message
+    Write-Host "::error title=Build failed::$msg"
+    Add-Summary ''
+    Add-Summary "### Build failed"
+    Add-Summary $msg
+    # Never leave half-finished outputs behind that could be mistaken for a good release.
+    foreach ($f in @($setupExe, $portableZip, $projectZip)) { Remove-Item -LiteralPath $f -Force -ErrorAction SilentlyContinue }
 }
+finally {
+    Add-Summary ''
+    Write-StageTable
+    if (-not $failed) {
+        Add-Summary ''
+        Add-Summary '> A successful build means the code compiled, the unit tests passed and the packages are complete. It does **not** prove video or audio playback, subtitles, fullscreen, hardware decoding or the installer behave correctly on your PC - test those on Windows (docs/TESTING.md).'
+    }
+}
+
+if ($failed) { exit 1 }
+Write-Host 'Build finished successfully.'

@@ -52,7 +52,7 @@
                 <StackPanel HorizontalAlignment="Center" VerticalAlignment="Center">
                     <c:VIcon Data="{StaticResource Icon.Upload}" Width="44" Height="44" Foreground="{DynamicResource AccentBrush}" HorizontalAlignment="Center"/>
                     <TextBlock Text="Drop to play" Style="{StaticResource HeadingText}" Margin="0,16,0,0" HorizontalAlignment="Center"/>
-                    <TextBlock Text="Videos, folders or subtitle files" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
+                    <TextBlock Text="Videos, music, folders or subtitle files" Style="{StaticResource MutedText}" HorizontalAlignment="Center" Margin="0,5,0,0"/>
                 </StackPanel>
             </Grid>
         </Border>

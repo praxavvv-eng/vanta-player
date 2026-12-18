@@ -32,7 +32,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private readonly DispatcherTimer _displayTimer = new() { Interval = TimeSpan.FromMilliseconds(120) };
 
     private MediaItem? _currentItem;
-    private int _loadToken;
+    private readonly LoadSequencer _loads = new();
+    private readonly DisplayState _display = new();
     private bool _pendingOpen;
     private bool _firstPlayHandled;
     private bool _wasPlayingBeforeLeave;
@@ -40,7 +41,6 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private long _pendingTime;
     private int _timeQueued;
     private int _viewW, _viewH;
-    private int _rotation;
     private bool _disposed;
     private bool _viewAttached;
     private long? _forceStartMs;
@@ -57,9 +57,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private int _volume = 80;
     private bool _isMuted;
     private float _speed = 1f;
-    private DisplayMode _displayMode = DisplayMode.Fit;
-    private double _zoom = 1.0;
-    private string _aspectPreset = "Default", _cropPreset = "None";
+    private bool _isAudioOnly;
     private bool _isFullscreen;
     private bool _loop, _showInfo, _isFavorite;
     private string _infoText = "";
@@ -110,7 +108,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
         Volume = _settings.Current.RememberVolume ? _settings.Current.LastVolume : _settings.Current.DefaultVolume;
         Speed = (float)_settings.Current.DefaultSpeed;
-        DisplayMode = _settings.Current.DefaultDisplayMode;
+        _display.SetMode(_settings.Current.DefaultDisplayMode);
         ShowRemaining = _settings.Current.ShowRemainingTime;
 
         BuildCommands();
@@ -190,11 +188,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         set => SetSpeed((float)(Math.Round(value / 0.05) * 0.05));
     }
 
-    public DisplayMode DisplayMode
-    {
-        get => _displayMode;
-        private set { if (Set(ref _displayMode, value)) { OnPropertyChanged(nameof(DisplayModeText)); OnPropertyChanged(nameof(ZoomAvailable)); } }
-    }
+    public DisplayMode DisplayMode => _display.Mode;
     public string DisplayModeText => DisplayMode switch
     {
         DisplayMode.Fit => "Fit",
@@ -202,13 +196,34 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         DisplayMode.Stretch => "Stretch",
         _ => "Original size"
     };
-    public bool ZoomAvailable => DisplayMode != DisplayMode.Stretch;
-    public double Zoom { get => _zoom; private set { if (Set(ref _zoom, value)) OnPropertyChanged(nameof(ZoomText)); } }
+    public bool ZoomAvailable => _display.ZoomAvailable;
+    public double Zoom => _display.Zoom;
     public string ZoomText => (Zoom * 100).ToString("0", CultureInfo.InvariantCulture) + "%";
-    public string AspectPreset { get => _aspectPreset; private set => Set(ref _aspectPreset, value); }
-    public string CropPreset { get => _cropPreset; private set => Set(ref _cropPreset, value); }
-    public int Rotation { get => _rotation; private set { if (Set(ref _rotation, value)) OnPropertyChanged(nameof(RotationText)); } }
+    public string AspectPreset => _display.AspectPreset;
+    public string CropPreset => _display.CropPreset;
+    public int Rotation => _display.Rotation;
     public string RotationText => Rotation + "\u00B0";
+
+    /// <summary>True for standalone audio files: no picture, so video-only controls and operations are unavailable.</summary>
+    public bool IsAudioOnly
+    {
+        get => _isAudioOnly;
+        private set { if (Set(ref _isAudioOnly, value)) OnPropertyChanged(nameof(IsVideo)); }
+    }
+    public bool IsVideo => !IsAudioOnly;
+
+    private void NotifyDisplayChanged()
+    {
+        OnPropertyChanged(nameof(DisplayMode));
+        OnPropertyChanged(nameof(DisplayModeText));
+        OnPropertyChanged(nameof(ZoomAvailable));
+        OnPropertyChanged(nameof(Zoom));
+        OnPropertyChanged(nameof(ZoomText));
+        OnPropertyChanged(nameof(AspectPreset));
+        OnPropertyChanged(nameof(CropPreset));
+        OnPropertyChanged(nameof(Rotation));
+        OnPropertyChanged(nameof(RotationText));
+    }
 
     public bool IsFullscreen
     {
@@ -301,9 +316,9 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         SetDisplayModeCommand = new RelayCommand(p => { if (p is string s && Enum.TryParse<DisplayMode>(s, out var m)) SetDisplayMode(m); });
         ZoomInCommand = new RelayCommand(() => ChangeZoom(1.1));
         ZoomOutCommand = new RelayCommand(() => ChangeZoom(1 / 1.1));
-        ZoomResetCommand = new RelayCommand(() => { Zoom = 1.0; ApplyDisplay(); });
-        SetAspectCommand = new RelayCommand(p => { if (p is string s) { AspectPreset = s; if (DisplayMode != DisplayMode.Fit) DisplayMode = DisplayMode.Fit; ApplyDisplay(); Toast("Aspect ratio: " + s); } });
-        SetCropCommand = new RelayCommand(p => { if (p is string s) { CropPreset = s; if (DisplayMode != DisplayMode.Fit) DisplayMode = DisplayMode.Fit; ApplyDisplay(); Toast("Crop: " + s); } });
+        ZoomResetCommand = new RelayCommand(() => { if (!RequireVideo()) return; _display.ResetZoom(); NotifyDisplayChanged(); ApplyDisplay(); });
+        SetAspectCommand = new RelayCommand(p => { if (p is string s && RequireVideo()) { _display.SetAspect(s); NotifyDisplayChanged(); ApplyDisplay(); Toast("Aspect ratio: " + s); } });
+        SetCropCommand = new RelayCommand(p => { if (p is string s && RequireVideo()) { _display.SetCrop(s); NotifyDisplayChanged(); ApplyDisplay(); Toast("Crop: " + s); } });
         RotateCommand = new RelayCommand(Rotate);
         ScreenshotCommand = new RelayCommand(TakeScreenshot);
         ToggleLoopCommand = new RelayCommand(() => { LoopCurrent = !LoopCurrent; Toast(LoopCurrent ? "Loop: on" : "Loop: off"); });
@@ -403,23 +418,32 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         var path = _queue.Current;
         if (path == null) return;
 
+        // Every older pending load becomes stale right now - before anything else can fail or await.
+        int token = _loads.Begin();
+
         EndHold();
-        SaveProgress(false);
+        SaveProgress(false);            // remember where the previous video stopped
         ResetPerMediaState();
 
         CurrentPath = path;
         Title = Path.GetFileNameWithoutExtension(path);
+        IsAudioOnly = MediaFileTypes.IsAudio(path);
         UpdateQueueFlags();
         HasError = false;
         ErrorMessage = "";
 
         if (!File.Exists(path))
         {
+            // The old video must not keep playing behind the error message.
+            _engine.Stop();
+            _currentItem = null;
+            PositionMs = 0;
+            DurationMs = 0;
+            UpdateTimeTexts();
             ShowError(FriendlyErrors.NotFound);
             return;
         }
 
-        int token = ++_loadToken;
         MediaItem? item = null;
         try
         {
@@ -434,7 +458,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         {
             Log.Warn("Library update failed (playback continues)", ex);
         }
-        if (token != _loadToken) return; // another video was requested meanwhile
+        if (!_loads.IsCurrent(token)) return; // another video was requested meanwhile
 
         _currentItem = item;
         IsFavorite = item?.IsFavorite ?? false;
@@ -452,9 +476,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         PositionMs = start;
         UpdateTimeTexts();
         Speed = (float)s.DefaultSpeed;
-        DisplayMode = s.DefaultDisplayMode;
 
-        if (!_engine.Open(path, start, new EngineOpenOptions(s.Decoding, 0)))
+        if (!_engine.Open(path, start, new EngineOpenOptions(s.Decoding, 0, true, IsAudioOnly)))
         {
             if (!HasError) ShowError(FriendlyErrors.ForOpen(path));
         }
@@ -464,10 +487,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     {
         _firstPlayHandled = false;
         _externalSubsLoaded = false;
-        Rotation = 0;
-        Zoom = 1.0;
-        AspectPreset = "Default";
-        CropPreset = "None";
+        _display.ResetAll(_settings.Current.DefaultDisplayMode);
+        NotifyDisplayChanged();
         SubtitleTracks.Clear();
         AudioTracks.Clear();
         SubtitleSummary = "Off";
@@ -556,18 +577,13 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _engine.SetSubtitleDelayMs(SubtitleDelayMs);
         _engine.SetAudioDelayMs(AudioDelayMs);
 
-        if (s.AutoLoadExternalSubtitles && CurrentPath != null && !_externalSubsLoaded)
+        if (!IsAudioOnly && s.AutoLoadExternalSubtitles && CurrentPath != null && !_externalSubsLoaded)
         {
             _externalSubsLoaded = true;
-            var subs = SubtitleFinder.Find(CurrentPath);
-            for (int i = 0; i < subs.Count; i++)
-            {
-                try { _engine.AddSubtitleFile(subs[i], i == 0 && s.PreferredSubtitleLanguage != "Off"); }
-                catch (Exception ex) { Log.Warn("Could not load subtitle " + subs[i], ex); }
-            }
+            _ = LoadAutomaticSubtitlesAsync(CurrentPath, s.PreferredSubtitleLanguage != "Off");
         }
 
-        ApplyDisplay();
+        if (!IsAudioOnly) ApplyDisplay();
         RefreshTracks();
         _prefTimer.Stop();
         _prefTimer.Start();   // tracks keep appearing for a moment; apply language preferences afterwards
@@ -603,7 +619,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (CurrentPath == null) return;
         var s = _settings.Current;
         _firstPlayHandled = false;
-        _engine.Open(CurrentPath, 0, new EngineOpenOptions(s.Decoding, Rotation));
+        _engine.Open(CurrentPath, 0, new EngineOpenOptions(s.Decoding, Rotation, true, IsAudioOnly));
     }
 
     // ================================================================== transport
@@ -670,7 +686,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void FrameStep()
     {
-        if (!HasMedia) return;
+        if (!HasMedia || !RequireVideo()) return;
         if (State == PlaybackState.Playing) _engine.Pause();
         _engine.NextFrame();
     }
@@ -800,26 +816,48 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         SelectAudio(next, true);
     }
 
-    public void LoadSubtitleFile(string path)
+    /// <summary>Loads a subtitle file the user chose. The success message is shown only if LibVLC really accepted it.</summary>
+    public void LoadSubtitleFile(string path) => _ = LoadSubtitleFileAsync(path);
+
+    public async Task LoadSubtitleFileAsync(string path)
     {
         if (!_engine.IsInitialized || !HasMedia) return;
-        if (!File.Exists(path)) { Toast("That subtitle file can't be found"); return; }
-        try
+        if (IsAudioOnly) { Toast("Subtitles aren't available for audio files"); return; }
+        bool exists = File.Exists(path);
+        bool added = false;
+        if (ExternalTrackFeedback.CanAttemptSubtitle(path, exists))
         {
-            _engine.AddSubtitleFile(path, true);
-            Toast("Subtitle loaded: " + Path.GetFileName(path));
-            _trackTimer.Stop();
-            _trackTimer.Start();
+            try { added = await _engine.AddSubtitleFileAsync(path, true); }
+            catch (Exception ex) { Log.Warn("Loading subtitle failed: " + path, ex); }
         }
-        catch (Exception ex)
+        Toast(ExternalTrackFeedback.Subtitle(path, exists, added));
+        if (added) { _trackTimer.Stop(); _trackTimer.Start(); }
+    }
+
+    /// <summary>Same-name subtitle files found next to the video. Failures are logged; the user is told only if none could be used.</summary>
+    private async Task LoadAutomaticSubtitlesAsync(string videoPath, bool selectFirst)
+    {
+        var subs = SubtitleFinder.Find(videoPath);
+        if (subs.Count == 0) return;
+        int loaded = 0;
+        for (int i = 0; i < subs.Count; i++)
         {
-            Log.Warn("Loading subtitle failed", ex);
-            Toast("That subtitle couldn't be loaded");
+            if (!string.Equals(videoPath, CurrentPath, StringComparison.OrdinalIgnoreCase)) return;   // video changed meanwhile
+            try
+            {
+                if (await _engine.AddSubtitleFileAsync(subs[i], i == 0 && selectFirst)) loaded++;
+                else Log.Warn("LibVLC did not accept subtitle file " + subs[i]);
+            }
+            catch (Exception ex) { Log.Warn("Could not load subtitle " + subs[i], ex); }
         }
+        if (loaded == 0 && string.Equals(videoPath, CurrentPath, StringComparison.OrdinalIgnoreCase))
+            Toast("Found subtitle files next to the video, but none could be loaded");
+        else if (loaded > 0) { _trackTimer.Stop(); _trackTimer.Start(); }
     }
 
     private void LoadSubtitleFromDialog()
     {
+        if (!RequireVideo()) return;
         var path = _dialogs.PickSubtitle();
         if (path != null) LoadSubtitleFile(path);
     }
@@ -827,19 +865,23 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private void LoadAudioFromDialog()
     {
         var path = _dialogs.PickAudio();
-        if (path == null || !HasMedia) return;
-        try
+        if (path != null) _ = LoadExternalAudioAsync(path);
+    }
+
+    /// <summary>Attaches an extra audio track to the playing VIDEO (standalone audio playback is a separate feature).</summary>
+    private async Task LoadExternalAudioAsync(string path)
+    {
+        if (!HasMedia || !_engine.IsInitialized) return;
+        if (IsAudioOnly) { Toast("Open a video first to add an extra audio track"); return; }
+        bool exists = File.Exists(path);
+        bool added = false;
+        if (ExternalTrackFeedback.CanAttemptAudio(path, exists))
         {
-            _engine.AddAudioFile(path, true);
-            Toast("Audio loaded: " + Path.GetFileName(path));
-            _trackTimer.Stop();
-            _trackTimer.Start();
+            try { added = await _engine.AddAudioFileAsync(path, true); }
+            catch (Exception ex) { Log.Warn("Loading audio failed: " + path, ex); }
         }
-        catch (Exception ex)
-        {
-            Log.Warn("Loading audio failed", ex);
-            Toast("That audio file couldn't be loaded");
-        }
+        Toast(ExternalTrackFeedback.Audio(path, exists, added));
+        if (added) { _trackTimer.Stop(); _trackTimer.Start(); }
     }
 
     private void AdjustSubtitleDelay(int deltaMs) => SetSubtitleDelay(SubtitleDelayMs + deltaMs);
@@ -871,27 +913,37 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _displayTimer.Start();
     }
 
+    /// <summary>Picture-only features do nothing for audio files; tell the user instead of failing silently.</summary>
+    private bool RequireVideo()
+    {
+        if (!IsAudioOnly) return true;
+        Toast("That only applies to videos");
+        return false;
+    }
+
     private void SetDisplayMode(DisplayMode mode)
     {
-        DisplayMode = mode;
-        if (mode == DisplayMode.Stretch) Zoom = 1.0;
+        if (!RequireVideo()) return;
+        _display.SetMode(mode);
+        NotifyDisplayChanged();
         ApplyDisplay();
         Toast("Display: " + DisplayModeText);
     }
 
     private void ChangeZoom(double factor)
     {
-        if (!ZoomAvailable) { Toast("Zoom isn't available while stretched"); return; }
-        Zoom = Math.Round(Math.Clamp(Zoom * factor, DisplayMath.MinZoom, DisplayMath.MaxZoom), 3);
+        if (!RequireVideo()) return;
+        if (!_display.ZoomBy(factor)) { Toast("Zoom isn't available while stretched"); return; }
+        NotifyDisplayChanged();
         ApplyDisplay();
         Toast("Zoom: " + ZoomText);
     }
 
     private void Rotate()
     {
-        if (!HasMedia) return;
-        int next = (Rotation + 90) % 360;
-        Rotation = next;
+        if (!HasMedia || !RequireVideo()) return;
+        int next = _display.Rotate();
+        NotifyDisplayChanged();
         long pos = PositionMs;
         _firstPlayHandled = false;   // re-apply speed, tracks and display after the reload
         _externalSubsLoaded = false; // external subtitle files are attached again to the reloaded media
@@ -901,11 +953,9 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void ApplyDisplay()
     {
-        if (!_engine.IsInitialized) return;
+        if (!_engine.IsInitialized || IsAudioOnly) return;
         var (vw, vh) = _engine.GetVideoSize();
-        if (Rotation == 90 || Rotation == 270) (vw, vh) = (vh, vw);
-        var plan = DisplayMath.Compute(DisplayMode, vw, vh, _viewW, _viewH, Zoom, AspectPreset, CropPreset);
-        _engine.ApplyDisplay(plan);
+        _engine.ApplyDisplay(_display.ToPlan(vw, vh, _viewW, _viewH));
         UpdateInfo();
     }
 
@@ -913,7 +963,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void TakeScreenshot()
     {
-        if (!HasMedia) return;
+        if (!HasMedia || !RequireVideo()) return;
         try
         {
             Directory.CreateDirectory(AppPaths.ScreenshotDir);
@@ -997,6 +1047,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void GoBackToHome()
     {
+        _loads.Invalidate();   // a load still in flight must not start playing after we left
         EndHold();
         SaveProgress(false);
         _engine.Stop();
@@ -1057,8 +1108,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             case ShortcutAction.ExitFullscreen:
                 if (_window.IsFullscreen) { _window.SetFullscreen(false); return true; }
                 return false;
-            case ShortcutAction.NextSubtitle: CycleSubtitle(1); return true;
-            case ShortcutAction.PreviousSubtitle: CycleSubtitle(-1); return true;
+            case ShortcutAction.NextSubtitle: if (RequireVideo()) CycleSubtitle(1); return true;
+            case ShortcutAction.PreviousSubtitle: if (RequireVideo()) CycleSubtitle(-1); return true;
             case ShortcutAction.LoadSubtitle: LoadSubtitleFromDialog(); return true;
             case ShortcutAction.NextAudio: CycleAudio(1); return true;
             case ShortcutAction.PreviousAudio: CycleAudio(-1); return true;
@@ -1076,9 +1127,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             case ShortcutAction.CycleDisplayMode: SetDisplayMode(DisplayMath.NextMode(DisplayMode)); return true;
             case ShortcutAction.ZoomIn: ChangeZoom(1.1); return true;
             case ShortcutAction.ZoomOut: ChangeZoom(1 / 1.1); return true;
-            case ShortcutAction.ZoomReset: Zoom = 1.0; ApplyDisplay(); Toast("Zoom: 100%"); return true;
-            case ShortcutAction.SubtitleDelayMinus: AdjustSubtitleDelay(-50); return true;
-            case ShortcutAction.SubtitleDelayPlus: AdjustSubtitleDelay(50); return true;
+            case ShortcutAction.ZoomReset:
+                if (RequireVideo()) { _display.ResetZoom(); NotifyDisplayChanged(); ApplyDisplay(); Toast("Zoom: 100%"); }
+                return true;
+            case ShortcutAction.SubtitleDelayMinus: if (RequireVideo()) AdjustSubtitleDelay(-50); return true;
+            case ShortcutAction.SubtitleDelayPlus: if (RequireVideo()) AdjustSubtitleDelay(50); return true;
             case ShortcutAction.AudioDelayMinus: AdjustAudioDelay(-50); return true;
             case ShortcutAction.AudioDelayPlus: AdjustAudioDelay(50); return true;
         }

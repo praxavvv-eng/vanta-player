@@ -11,9 +11,20 @@
     <Product>VANTA Player</Product>
     <Copyright>Copyright (c) VANTA. Personal use.</Copyright>
     <Deterministic>true</Deterministic>
-    <TreatWarningsAsErrors>false</TreatWarningsAsErrors>
-    <NuGetAudit>false</NuGetAudit>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
+  </PropertyGroup>
+
+  <!-- Reproducible, audited package restore.
+       Package versions in the .csproj files are patch-level floating until the first successful CI build has produced
+       packages.lock.json files (download "nuget-lockfiles" from that build and commit them). From then on CI restores in
+       --locked-mode, i.e. with exactly those versions. -->
+  <PropertyGroup>
+    <RestorePackagesWithLockFile>true</RestorePackagesWithLockFile>
+    <NuGetAudit>true</NuGetAudit>
+    <NuGetAuditMode>all</NuGetAuditMode>
+    <NuGetAuditLevel>low</NuGetAuditLevel>
+    <!-- Known HIGH or CRITICAL vulnerabilities in a dependency fail the build. Lower severities are shown as warnings. -->
+    <WarningsAsErrors>$(WarningsAsErrors);NU1903;NU1904</WarningsAsErrors>
   </PropertyGroup>
 </Project>

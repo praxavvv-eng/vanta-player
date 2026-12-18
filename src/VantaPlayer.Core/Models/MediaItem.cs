@@ -17,6 +17,8 @@ public sealed class MediaItem : ObservableObject
     public int PlayCount { get; set; }
     public bool IsCompleted { get; set; }
     public DateTime AddedUtc { get; set; }
+    public MediaKind Kind { get; set; } = MediaKind.Video;
+    public bool IsAudio => Kind == MediaKind.Audio;
 
     public bool IsFavorite
     {

@@ -34,6 +34,15 @@ jobs:
       - name: Get the code
         uses: actions/checkout@v4
 
+      # Catches typos in the PowerShell scripts in seconds, before anything else runs.
+      - name: Validate PowerShell scripts (syntax and self-test)
+        shell: pwsh
+        run: |
+          ./scripts/validate-scripts.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          ./scripts/test-helpers.ps1
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+
       - name: Install .NET 10 SDK
         uses: actions/setup-dotnet@v4
         with:
@@ -43,15 +52,16 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.nuget/packages
-          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          key: nuget-${{ runner.os }}-${{ hashFiles('**/*.csproj', 'Directory.Build.props', '**/packages.lock.json') }}
           restore-keys: |
             nuget-${{ runner.os }}-
 
-      - name: Build, test and package
+      # Restore, build, RUN TESTS (a failure stops everything), publish, package and verify. Never skips tests.
+      - name: Build, test, package and verify
         shell: pwsh
         run: ./scripts/build-windows.ps1 -Configuration Release
 
-      # ---- the three downloads (files are already compressed, so no extra compression) ----
+      # ---- the three downloads: only uploaded when every step above succeeded ----
       - name: Upload VANTA-Setup.exe
         if: success()
         uses: actions/upload-artifact@v4
@@ -60,7 +70,7 @@ jobs:
           path: artifacts/VANTA-Setup.exe
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 14
 
       - name: Upload VANTA-Portable.zip
         if: success()
@@ -70,7 +80,7 @@ jobs:
           path: artifacts/VANTA-Portable.zip
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 14
 
       - name: Upload VANTA-Project.zip
         if: success()
@@ -80,9 +90,9 @@ jobs:
           path: artifacts/VANTA-Project.zip
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 14
 
-      # ---- always keep the logs, so errors can be read even when the build fails ----
+      # ---- always keep the logs (also when the build fails) ----
       - name: Upload build logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -90,4 +100,14 @@ jobs:
           name: build-logs
           path: artifacts/logs
           if-no-files-found: ignore
-          retention-days: 3
+          retention-days: 14
+
+      # Only exists the first time, before NuGet lock files are committed to the repository.
+      - name: Upload generated NuGet lock files
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: nuget-lockfiles
+          path: artifacts/lockfiles
+          if-no-files-found: ignore
+          retention-days: 14
