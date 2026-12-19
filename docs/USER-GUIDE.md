@@ -12,8 +12,12 @@ Select **Library** for history, Continue Watching, favorites and playlists. Sele
 ## Audio files
 MP3, FLAC, WAV, AAC, AC3/EAC3, DTS, OGG, OPUS, M4A and MKA play on their own with a dedicated audio screen (no picture is created). Previous/Next, resume position, history, favourites and playlists work as for videos. Video-only features (subtitles, display modes, zoom, rotation, screenshot, frame step, video info) are hidden or politely refused for audio. "Load audio file..." in the Audio menu is separate: it adds an extra audio **track to a playing video**.
 
+## Subtitle size
+
+Open Subtitles and choose −, + or Reset. Changes are grouped before a brief reload. Use Subtitle appearance for advanced options. Image subtitles and author-styled tracks may not respond. Check the active track if a file contains multiple external tracks.
+
 ## Controls
-Move the mouse to show the controls; they hide after about 2 seconds while playing.
+Move near the bottom in fullscreen or press Tab to reveal controls. Enable movement anywhere in Playback settings if preferred. In the window, move the mouse to show controls; they hide after about 2 seconds while playing.
 * Click the picture: play / pause. Double-click: fullscreen.
 * **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 2×). Release to restore the previous speed. Hidden controls stay hidden while holding.
 * Click anywhere along the seek bar, or drag to preview the time and release to seek. The player stays paused if it was paused. A lost capture cancels the preview.
@@ -24,7 +28,7 @@ Move the mouse to show the controls; they hide after about 2 seconds while playi
 | Key | Action |
 |---|---|
 | Space | Play / Pause |
-| Left / Right | Seek 5 s |
+| Left / Right | Seek one interval (5 s by default) |
 | Shift + Left / Right | Seek 30 s |
 | Up / Down | Volume |
 | M | Mute |

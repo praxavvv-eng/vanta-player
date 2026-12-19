@@ -27,5 +27,5 @@ The full license texts are published by each project (links below). Please keep 
   distribution can be GPL-licensed. **This project has not audited every plugin.** For private personal use on your
   own computer this is not a concern. If you ever share or distribute VANTA Player to other people, review the
   plugin licenses first (see VideoLAN's licensing page: https://www.videolan.org/legal.html ).
-* Package versions are resolved at build time (floating patch versions). The exact versions used in a build are
-  written to `packages.txt` in that build's logs.
+
+Dependencies are pinned in the project and lock files. Before wider distribution, verify license texts, required attribution, corresponding source availability, library replacement and plugin-specific permissions against the exact bundled versions. Check the [VideoLAN guidance](https://www.videolan.org/legal.html), .NET runtime notices, SQLitePCLRaw notices and Inno Setup terms. This inventory is incomplete and does not establish distribution clearance. The public repository retains its personal-use license.

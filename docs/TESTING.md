@@ -1,3 +1,9 @@
+# 3.0 fullscreen regression
+
+Play tests/Media/Orbit.mp4, enter fullscreen, wait for the row to disappear, and press Right twice and Left once. Check time and compact feedback without waking the row. Hold and release at 1.25×. Move to the edge and drag to 10%, 50% and 90%. Repeat with a paused video, track changes, Alt+Tab, and a size reload. Confirm actual text output using an SRT. Test bright and dark content at 100–200% scaling and across monitors.
+
+CI compiles tests/WindowsPlayback.cs only after packaging. It sends WPF arrow events and calls the hold and timeline logic directly. It does not drive a physical mouse or confirm rendered glyphs.
+
 # Windows 2.0 interaction checks
 
 Use a local seekable clip with a known duration. Click at 10%, 50% and 90%, then drag backward. Compare native time with the target and check that no pending preview survives focus loss. Repeat paused and fullscreen, with subtitles and alternate audio enabled. At 1.25x let controls fade and hold the picture for 220 ms. Only the speed indicator should appear. Release outside, switch focus and change media. Verify 1.25x returns and that dragging the timeline never triggers a hold. Repeat on a touchpad and mixed-DPI monitors. These are manual checks, not recorded passes.

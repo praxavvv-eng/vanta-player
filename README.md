@@ -1,36 +1,43 @@
+<img src="assets/vanta-512.png" width="66" alt="VANTA">
+
 # VANTA Player
 
-A premium, matte dark video **and audio** player for Windows 10/11 (x64). Built with C# / .NET 10, WPF and LibVLC.
-Local-only: no account, no cloud, no analytics.
+A native Windows player for local video, music and subtitles. Open a file, drop a folder, or return to a saved position. No account or network connection is required for playback.
 
-**Status:** 2.0.0 preview for Windows x64. See `DEVELOPMENT_STATUS.md` for exactly what has and has not been verified.
+**[Windows x64 downloads](https://github.com/praxavvv-eng/vanta-player/releases)** · [Guide](docs/USER-GUIDE.md) · [Changes](CHANGELOG.md) · [Test coverage](DEVELOPMENT_STATUS.md)
 
-Home opens files directly. Library keeps recent media, favorites and playlists together. Drag the timeline to preview time and release to seek. Holding the video temporarily changes speed without waking hidden controls.
+## Install the preview
 
-## What a build produces
-| File | What it is |
-|---|---|
-| `VANTA-Setup.exe` | Installer (per-user by default, no admin prompt) |
-| `VANTA-Portable.zip` | Extract and run, no installation |
-| `VANTA-Project.zip` | Clean source code |
+Choose the 3.0 Immersive Edition preview on the Releases page when available. For Windows 10 or 11 x64, pick the file ending in **Setup.exe**. Close an older VANTA window, double-click the installer and follow the prompts. The installer is unsigned.
 
-These are only produced when restore, build **and all unit tests** succeed and the outputs pass verification.
+For a portable copy, extract the entire **Portable.zip** and open **VantaPlayer.exe**. Keep the libvlc folder alongside it. Both editions include the runtime and share per-user settings and history. The Source archive is for developers.
 
-## How to build
-Easiest: let GitHub build it for you. Follow **`docs/GITHUB-SETUP.md`** (no terminal needed).
-Alternative (Windows PC with the .NET 10 SDK and Inno Setup 6): `pwsh ./scripts/build-windows.ps1`
+![Home screen](docs/screenshots/Home.png)
 
-## Using it
-See `docs/USER-GUIDE.md` (features, shortcuts, limitations) and `docs/TESTING.md` (what to check on your PC).
+## While watching
 
-## Project layout
-```
-src/VantaPlayer.Core       models, rules, shortcut map, display state, scanning, queues (no UI, unit-tested)
-src/VantaPlayer.Data       SQLite storage: versioned migrations, safe recovery, paging
-src/VantaPlayer.Playback   LibVLC engine wrapper with an ordered playback command queue
-src/VantaPlayer.App        WPF app: views, view-models, theme
-tests/VantaPlayer.Tests    unit tests (logic, database, installer/extension sync)
-installer/                 Inno Setup script
-scripts/                   build-windows.ps1, validate-scripts.ps1, test-helpers.ps1
-.github/workflows/         build-windows.yml (GitHub Actions)
-```
+Move toward the bottom of the screen or press Tab to show fullscreen controls. Arrow keys show a brief time change. Hold the picture to accelerate and release to return to your previous speed. Adjust text size in the subtitle menu. This briefly reloads seekable video, and styled or bitmap subtitles may retain their original appearance.
+
+| Action | Default |
+| --- | --- |
+| Open file or folder | Ctrl+O or Ctrl+Shift+O |
+| Pause or resume | Space |
+| Seek by one interval | Left or Right |
+| Seek by 30 seconds | Shift+Left or Shift+Right |
+| Fullscreen or exit | F or Esc |
+| Audio or subtitle track | A or S |
+| Mute | M |
+
+### Interface captures
+
+[Windowed](docs/screenshots/Playback.png) · [Fullscreen](docs/screenshots/Fullscreen.png) · [Subtitles](docs/screenshots/Subtitles.png) · [Settings](docs/screenshots/Settings.png)
+
+These captures show the running WPF interface. Native video is rendered separately and is absent from these images. Physical pointer, mixed-DPI and prolonged playback checks are still pending.
+
+## Development
+
+The WPF desktop project uses .NET 10 and MVVM. Core contains timing and input rules. Playback serializes native LibVLC work. Data stores history and preferences in SQLite. See the [Windows build guide](docs/GITHUB-SETUP.md) and [test checklist](docs/TESTING.md). For issue reports, include the version, Windows build, display scaling, format and steps to reproduce. Omit private paths and media.
+
+## License
+
+Public visibility does not grant reuse rights. [VANTA's personal-use license](LICENSE.txt) remains unchanged. See [third-party notices and outstanding review](THIRD-PARTY-LICENSES.md).
