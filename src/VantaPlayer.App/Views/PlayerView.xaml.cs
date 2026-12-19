@@ -134,6 +134,8 @@ public partial class PlayerView : UserControl
     private async void OnLoaded(object sender, RoutedEventArgs e)
     {
         if (_vm == null) return;
+        _vm.PropertyChanged -= OnVmPropertyChanged;
+        _vm.PropertyChanged += OnVmPropertyChanged;
         _attached = true;
 
         var owner = _vm;
@@ -176,6 +178,7 @@ public partial class PlayerView : UserControl
         _flashTimer.Stop();
         _jumpTimer.Stop();
         _hideTimer.Stop();
+        if (_vm != null) _vm.PropertyChanged -= OnVmPropertyChanged;
         _holdTimer.Stop();
         _holdWatchdog.Stop();
         _clickTimer.Stop();
@@ -205,7 +208,16 @@ public partial class PlayerView : UserControl
         }, DispatcherPriority.Background);
     }
 
-    private void OnWindowStateChanged(object? sender, EventArgs e) => UpdateMaxIcon();
+    private void OnWindowStateChanged(object? sender, EventArgs e)
+    {
+        if (Application.Current.MainWindow?.WindowState == WindowState.Minimized)
+        {
+            _clickTimer.Stop();
+            CancelScrub();
+            EndPress(false);
+        }
+        UpdateMaxIcon();
+    }
 
     private void UpdateMaxIcon()
     {

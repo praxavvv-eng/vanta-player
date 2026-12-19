@@ -20,7 +20,7 @@ public partial class App {
  void Note(string s)=>File.AppendAllText("artifacts/logs/playback.txt",s+"\n");
  void Require(bool ok,string label){if(!ok) throw new InvalidOperationException(label);}
  try{
- win.Activate(); await Task.Delay(1100); 
+ win.Activate(); await Task.Delay(1100);
  var vm=Services.GetRequiredService<MainViewModel>();
  vm.Home.OpenSettingsCommand.Execute(null);await Task.Delay(700);
  await Services.GetRequiredService<MediaOpener>().OpenPathsAsync(new[]{Path.GetFullPath("tests/Media/Orbit.mp4")});
@@ -39,7 +39,7 @@ public partial class App {
  Require(p.State.ToString()=="Paused" && Math.Abs(p.Engine.TimeMs-ms)<500,"Paused seek");
  Note($"requested {ms} actual {p.Engine.TimeMs} state {p.State}");
  }
- 
+
  foreach(string name in new[]{"Audio","Subtitles","Speed"}){
  p.OpenFlyoutCommand.Execute(name);await Task.Delay(440);p.CloseFlyout();await Task.Delay(230);
  }

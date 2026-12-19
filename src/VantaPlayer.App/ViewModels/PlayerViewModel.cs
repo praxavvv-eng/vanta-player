@@ -91,7 +91,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _engine.EndReached += () => RunOnUi(OnEnded);
         _engine.ErrorOccurred += m => RunOnUi(() => ShowError(m));
         _engine.TracksMayHaveChanged += () => RunOnUi(() => { _trackTimer.Stop(); _trackTimer.Start(); });
-        _engine.Buffering += pct => RunOnUi(() => IsBusy = pct < 100f && State != PlaybackState.Paused && State != PlaybackState.Idle);
+        _engine.Buffering += pct => RunOnUi(() => IsBusy = Timeline.Pending == null && pct < 100f && State != PlaybackState.Paused && State != PlaybackState.Idle);
         _engine.TimeChanged += OnEngineTime;
         _seekCheck.Tick += (_, _) =>
         {
@@ -692,6 +692,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         ms = Math.Min(ms, DurationMs - 1);
         Timeline.Commit(ms, Environment.TickCount64);
         _seekCheck.Start();
+        IsBusy = false;
         _engine.TimeMs = ms;
         PositionMs = ms;
         UpdateTimeTexts();
@@ -738,8 +739,18 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         EndHold();
         speed = PlaybackSpeeds.Clamp(speed);
         Speed = speed;
-        _engine.SetRate(speed);
-        Toast("Speed: " + PlaybackSpeeds.Format(speed));
+        int generation = _holdGeneration;
+        _engine.SetRate(speed, ok => RunOnUi(() =>
+        {
+            if (_disposed || generation != _holdGeneration) return;
+            if (!ok)
+            {
+                Speed = PlaybackSpeeds.Clamp(_engine.Rate);
+                Toast("Speed change unavailable");
+                return;
+            }
+            Toast("Speed: " + PlaybackSpeeds.Format(speed));
+        }));
         UpdateInfo();
     }
 
@@ -767,7 +778,16 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     {
         ++_holdGeneration;
         var restore = _hold.Release();
-        if (restore.HasValue) _engine.SetRate(restore.Value);
+        if (restore.HasValue)
+        {
+            int generation = _holdGeneration;
+            _engine.SetRate(restore.Value, ok => RunOnUi(() =>
+            {
+                if (ok || _disposed || generation != _holdGeneration) return;
+                Speed = PlaybackSpeeds.Clamp(_engine.Rate);
+                Toast("Could not restore playback speed");
+            }));
+        }
         if (HoldIndicatorVisible) HoldIndicatorVisible = false;
     }
 
@@ -783,7 +803,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _settings.NotifyChanged();
         int ticket = ++_reloadEpoch;
         await Task.Delay(420);
-        if (ticket != _reloadEpoch || _disposed || CurrentPath == null || !CanSeek || IsAudioOnly) return;
+        if (ticket != _reloadEpoch || _disposed || CurrentPath == null || IsAudioOnly) return;
+        if (!CanSeek) { Toast("Size saved for the next video"); return; }
         EndHold();
         long at = Timeline.Pending ?? _engine.TimeMs;
         var path = CurrentPath;
