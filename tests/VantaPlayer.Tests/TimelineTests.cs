@@ -39,8 +39,45 @@ public class TimelineTests
         Assert.False(t.Accept(2000,40));
         Assert.True(t.Accept(15100,50));
         t.Commit(4000,60);
-        Assert.True(t.Accept(17000,2000));
+        Assert.True(t.Accept(17000,4000));
     }
+
+    [Theory]
+    [InlineData(Intent.Shortcut,true,true,false,false)]
+    [InlineData(Intent.Pointer,false,false,false,false)]
+    [InlineData(Intent.Pointer,true,false,true,false)]
+    [InlineData(Intent.Pointer,true,false,false,true)]
+    [InlineData(Intent.Pointer,false,true,false,true)]
+    [InlineData(Intent.Navigate,false,false,false,true)]
+    [InlineData(Intent.Pause,false,false,false,false)]
+    public void FullscreenIntent(Intent intent,bool edge,bool anywhere,bool hold,bool visible)
+        => Assert.Equal(visible, OverlayPolicy.Reveal(intent,true,edge,anywhere,hold));
+
+    [Fact] public void BurstResetsOnDirectionAndIdle()
+    {
+        var b=new SeekBurst();
+        Assert.Equal("+5s",b.Add(5000,100));
+        Assert.Equal("+10s",b.Add(5000,200));
+        Assert.Equal("−5s",b.Add(-5000,300));
+        Assert.Equal("−5s",b.Add(-5000,1200));
+    }
+    [Fact] public void LateAcknowledgementCannotReplaceNewTarget()
+    {
+        var t=new Timeline();
+        var stale=t.Commit(9000,100);
+        var fresh=t.Commit(10000,110);
+        Assert.False(t.Confirm(stale,9000,120));
+        Assert.False(t.Confirm(fresh,9000,130));
+        Assert.True(t.Confirm(fresh,10000,180));
+        Assert.Equal(10000,t.Confirmed);
+        t.Reset();
+        Assert.False(t.Confirm(fresh,10000,3000));
+    }
+    [Theory]
+    [InlineData(5,0)]
+    [InlineData(55,55)]
+    [InlineData(105,110)]
+    public void RailUsesThumbCenters(double x,double expected) => Assert.Equal(expected,Timeline.RailX(x,110));
 
     [Fact] public void HoldsAndJitterDoNotWakeChrome()
     {

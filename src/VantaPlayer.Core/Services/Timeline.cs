@@ -19,14 +19,27 @@ public sealed class Timeline
         Dragging = false;
         return Preview(x, width);
     }
-    public void Reset() { Dragging = false; until = 0; }
-    public void Commit(long ms, long now) { target = ms; until = now + 1200; }
-    public bool Accept(long ms, long now)
+    public long? Pending { get; private set; }
+    public long Confirmed { get; private set; }
+    public int Revision { get; private set; }
+    public static double RailX(double x, double width, double thumb = 10) =>
+        width <= thumb ? 0 : Math.Clamp((x - thumb / 2) / (width - thumb), 0, 1) * width;
+    public void Reset() { Dragging = false; Pending = null; Confirmed = 0; Revision++; }
+    public int Commit(long ms, long now)
     {
-        if (Dragging || (now < until && Math.Abs(ms - target) > 1400)) return false;
-        until = 0;
+        Pending = target = ms;
+        until = now + 3000;
+        return ++Revision;
+    }
+    public bool Confirm(int revision, long native, long now)
+    {
+        if (revision != Revision || native < 0 || Dragging) return false;
+        if (Pending != null && Math.Abs(native - target) > 180 && now < until) return false;
+        Pending = null;
+        Confirmed = native;
         return true;
     }
+    public bool Accept(long ms, long now) => Confirm(Revision, ms, now);
     public static bool Reveal(bool pressed, bool holding, double dx, double dy) =>
         !pressed && !holding && dx * dx + dy * dy >= 36;
 }

@@ -54,8 +54,8 @@
                 </Border>
 
                 <!-- ===== Hold-to-speed pill ===== -->
-                <Border x:Name="HoldPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,86,0,0"
-                        Style="{StaticResource GlassPanel}" CornerRadius="12" Padding="12,6" IsHitTestVisible="False">
+                <Border x:Name="HoldPill" Visibility="Collapsed" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,38,0,0"
+                        Padding="8,4" IsHitTestVisible="False">
                     <StackPanel Orientation="Horizontal">
                         <c:VIcon Data="{StaticResource Icon.FastForward}" IsFilled="True" StrokeThickness="1" Width="16" Height="16"
                                  Foreground="{DynamicResource AccentBrush}"/>
@@ -75,7 +75,7 @@
 
                 <!-- ===== Toast ===== -->
                 <Border x:Name="ToastPill" Visibility="Collapsed" Style="{StaticResource GlassPanel}" CornerRadius="16" Padding="18,10"
-                        HorizontalAlignment="Center" VerticalAlignment="Bottom" Margin="0,0,0,170" IsHitTestVisible="False">
+                        HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,72,0,0" IsHitTestVisible="False">
                     <TextBlock Text="{Binding ToastText}" FontSize="13.5" FontWeight="SemiBold"/>
                 </Border>
 
@@ -97,11 +97,12 @@
                 </Border>
 
                 <!-- ===== Auto-hiding controls ===== -->
+                <TextBlock x:Name="Jump" Text="{Binding SeekFeedback}" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,58,0,0" FontSize="19" FontWeight="SemiBold" Foreground="White"><TextBlock.Effect><DropShadowEffect ShadowDepth="1" BlurRadius="4"/></TextBlock.Effect></TextBlock>
                 <Grid x:Name="ControlsLayer">
 
                     <!-- Top bar -->
-                    <Border x:Name="TopBar" VerticalAlignment="Top" Height="76" Background="{StaticResource ScrimTopBrush}">
-                        <Grid Margin="20,14,12,0" VerticalAlignment="Top">
+                    <Border x:Name="TopBar" VerticalAlignment="Top" Height="54" Visibility="{Binding IsFullscreen, Converter={StaticResource InvBoolToVis}}" Background="{StaticResource ScrimTopBrush}">
+                        <Grid Margin="14,6,8,0" VerticalAlignment="Top">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto"/>
                                 <ColumnDefinition Width="*"/>
@@ -133,11 +134,8 @@
                         </Grid>
                     </Border>
 
-                    <!-- Bottom scrim -->
-                    <Border VerticalAlignment="Bottom" Height="144" Background="{StaticResource ScrimBottomBrush}" IsHitTestVisible="False"/>
-
                     <!-- ===== Flyouts ===== -->
-                    <Grid x:Name="FlyoutHost" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,26,136">
+                    <Grid x:Name="FlyoutHost" HorizontalAlignment="Right" VerticalAlignment="Bottom" Margin="0,0,16,90">
 
                         <!-- Subtitles -->
                         <Border x:Name="SubtitlesFlyout" Style="{StaticResource GlassFlyout}" Width="320">
@@ -155,6 +153,15 @@
                                     </ItemsControl>
                                 </ScrollViewer>
                                 <Border Height="1" Background="{StaticResource HairlineBrush}" Margin="0,8"/>
+                                <StackPanel Orientation="Horizontal" Margin="8,4">
+                                    <TextBlock Text="Text size" VerticalAlignment="Center" Width="74"/>
+                                    <Button Style="{StaticResource ChipButton}" Tag="-25" Click="CaptionClick" Content="−" ToolTip="Smaller subtitles"/>
+                                    <TextBlock Text="{Binding CaptionSize}" Width="48" TextAlignment="Center" VerticalAlignment="Center"/>
+                                    <Button Style="{StaticResource ChipButton}" Tag="25" Click="CaptionClick" Content="+" ToolTip="Larger subtitles"/>
+                                    <Button Style="{StaticResource ChipButton}" Tag="0" Click="CaptionClick" Content="Reset"/>
+                                </StackPanel>
+                                <TextBlock Style="{StaticResource MutedText}" Margin="8,2" Text="Reloads video. Styled or image subtitles may keep their size." TextWrapping="Wrap"/>
+                                <Button Style="{StaticResource FlyoutItem}" Click="CaptionClick" Content="Subtitle appearance…"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Load subtitle file…" Command="{Binding LoadSubtitleCommand}"/>
                                 <Grid Margin="8,10,0,0">
                                     <Grid.ColumnDefinitions>
@@ -337,6 +344,10 @@
                         <!-- More -->
                         <Border x:Name="MoreFlyout" Style="{StaticResource GlassFlyout}" Width="280">
                             <StackPanel>
+                                <Button Style="{StaticResource FlyoutItem}" Content="Playback speed" Command="{Binding OpenFlyoutCommand}" CommandParameter="Speed"/>
+                                <Button Style="{StaticResource FlyoutItem}" Content="Picture and zoom" Command="{Binding OpenFlyoutCommand}" CommandParameter="Display" Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
+                                <Button Style="{StaticResource FlyoutItem}" Content="Previous" Command="{Binding PreviousCommand}" Visibility="{Binding HasPrevious, Converter={StaticResource BoolToVis}}"/>
+                                <Button Style="{StaticResource FlyoutItem}" Content="Next" Command="{Binding NextCommand}" Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}"/>
                                 <TextBlock Text="MORE" Style="{StaticResource OverlineText}" Margin="8,0,0,8"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Loop current video" Command="{Binding ToggleLoopCommand}" Tag="{Binding LoopCurrent}"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Favourite" Command="{Binding ToggleFavoriteCommand}" Tag="{Binding IsFavorite}"/>
@@ -349,12 +360,26 @@
                         </Border>
                     </Grid>
 
-                    <Border x:Name="BottomPanel" Background="#F5151518" BorderBrush="#25FFFFFF" BorderThickness="1" CornerRadius="14"
-                            VerticalAlignment="Bottom" Margin="24,0,24,20" MaxWidth="1060" Padding="18,5,18,12">
-                        <StackPanel>
-                            <Slider x:Name="SeekSlider" IsMoveToPointEnabled="False" Style="{StaticResource VantaSlider}" Height="30" Minimum="0" Maximum="1"
+                    <Grid x:Name="BottomPanel" VerticalAlignment="Bottom" Margin="18,0,18,8">
+                        <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
+                        <Grid Height="40">
+                            <Grid.Effect><DropShadowEffect Color="Black" BlurRadius="3" ShadowDepth="1" Opacity="1"/></Grid.Effect>
+                            <Grid.ColumnDefinitions><ColumnDefinition Width="Auto"/><ColumnDefinition/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
+                            <StackPanel Orientation="Horizontal" Visibility="{Binding IsFullscreen, Converter={StaticResource BoolToVis}}">
+                                <Button Focusable="True" IsTabStop="True" Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding TogglePlayCommand}" CommandParameter="" ToolTip="Play or pause" AutomationProperties.Name="Play or pause"><c:VIcon Data="{Binding PlayPauseIcon, Converter={StaticResource IconKey}}" Width="18" Height="18" IsFilled="True"/></Button><Button Focusable="True" IsTabStop="True" Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding ToggleMuteCommand}" CommandParameter="" ToolTip="Mute" AutomationProperties.Name="Mute"><c:VIcon Data="{Binding VolumeIcon, Converter={StaticResource IconKey}}" Width="18" Height="18" /></Button>
+                                <Slider Style="{StaticResource VantaSlider}" Width="68" Minimum="0" Maximum="100" Value="{Binding Volume, Mode=TwoWay}" AutomationProperties.Name="Volume"/>
+                                <TextBlock Width="72" VerticalAlignment="Center" TextAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding PositionText}"/>
+                            </StackPanel>
+                            <Slider Grid.Column="1" x:Name="SeekSlider" IsMoveToPointEnabled="False" Style="{StaticResource FilmRail}" Height="30" Minimum="0" Maximum="1"
                                     AutomationProperties.Name="Playback position" ToolTipService.InitialShowDelay="80" ToolTipService.Placement="MousePoint"/>
-                            <Grid>
+                            <StackPanel Grid.Column="2" Orientation="Horizontal" Visibility="{Binding IsFullscreen, Converter={StaticResource BoolToVis}}">
+                                <TextBlock Width="72" VerticalAlignment="Center" TextAlignment="Center" Typography.NumeralAlignment="Tabular" Text="{Binding DurationText}"/>
+                                <Button Focusable="True" IsTabStop="True" Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding OpenFlyoutCommand}" CommandParameter="Subtitles" ToolTip="Subtitles" AutomationProperties.Name="Subtitles"><c:VIcon Data="{StaticResource Icon.Subtitles}" Width="18" Height="18" /></Button><Button Focusable="True" IsTabStop="True" Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding OpenFlyoutCommand}" CommandParameter="Audio" ToolTip="Audio" AutomationProperties.Name="Audio"><c:VIcon Data="{StaticResource Icon.Audio}" Width="18" Height="18" /></Button><Button Focusable="True" IsTabStop="True" Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding OpenFlyoutCommand}" CommandParameter="More" ToolTip="More" AutomationProperties.Name="More"><c:VIcon Data="{StaticResource Icon.More}" Width="18" Height="18" /></Button><Button Focusable="True" IsTabStop="True" Style="{StaticResource IconButton}" Width="36" Height="36" Command="{Binding ToggleFullscreenCommand}" CommandParameter="" ToolTip="Exit fullscreen" AutomationProperties.Name="Exit fullscreen"><c:VIcon Data="{StaticResource Icon.FullscreenExit}" Width="18" Height="18" /></Button>
+                            </StackPanel>
+                        </Grid>
+                        <Grid Grid.Row="1" Margin="0,-5,0,0" Visibility="{Binding IsFullscreen, Converter={StaticResource InvBoolToVis}}">
+                            <Grid.Effect><DropShadowEffect Color="Black" BlurRadius="3" ShadowDepth="1"/></Grid.Effect>
+
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="Auto"/>
                                     <ColumnDefinition Width="*"/>
@@ -363,15 +388,15 @@
                                 <!-- transport -->
                                 <StackPanel Grid.Column="0" Orientation="Horizontal" HorizontalAlignment="Left" VerticalAlignment="Center">
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                            Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous video (P)" ToolTip="Previous video (P)">
+                                            Visibility="{Binding HasPrevious, Converter={StaticResource BoolToVis}}" Command="{Binding PreviousCommand}" AutomationProperties.Name="Previous video (P)" ToolTip="Previous video (P)">
                                         <c:VIcon Data="{StaticResource Icon.Prev}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
                                             Command="{Binding SeekBackCommand}" AutomationProperties.Name="Back 10 seconds" ToolTip="Back 10 seconds">
                                         <c:VIcon Data="{StaticResource Icon.Back10}" Label="10" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
-                                    <Button Style="{StaticResource PlayCircleButton}" Width="{Binding PlayButtonSize}" Height="{Binding PlayButtonSize}"
-                                            Margin="8,0" Command="{Binding TogglePlayCommand}" AutomationProperties.Name="Play / Pause (Space)" ToolTip="Play / Pause (Space)">
+                                    <Button Style="{StaticResource IconButton}" Width="40" Height="40"
+                                            Margin="2,0" Command="{Binding TogglePlayCommand}" AutomationProperties.Name="Play / Pause (Space)" ToolTip="Play / Pause (Space)">
                                         <c:VIcon Data="{Binding PlayPauseIcon, Converter={StaticResource IconKey}}" IsFilled="True" StrokeThickness="1.4"
                                                  Width="{Binding PlayIconSize}" Height="{Binding PlayIconSize}"/>
                                     </Button>
@@ -380,7 +405,7 @@
                                         <c:VIcon Data="{StaticResource Icon.Forward10}" Label="10" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                            Command="{Binding NextCommand}" AutomationProperties.Name="Next video (N)" ToolTip="Next video (N)">
+                                            Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}" Command="{Binding NextCommand}" AutomationProperties.Name="Next video (N)" ToolTip="Next video (N)">
                                         <c:VIcon Data="{StaticResource Icon.Next}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                 </StackPanel>
@@ -436,8 +461,7 @@
                                     </Button>
                                 </StackPanel>
                             </Grid>
-                        </StackPanel>
-                    </Border>
+                    </Grid>
                 </Grid>
             </Grid>
         </vlc:VideoView>

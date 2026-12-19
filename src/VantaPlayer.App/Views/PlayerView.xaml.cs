@@ -34,7 +34,9 @@ public partial class PlayerView : UserControl
     private Point _lastMouse;
     private bool _controlsVisible = true;
     private bool _pressing, _holdFired, _ignoreUp;
-    private bool _scrubbing;
+    private bool _scrubbing, _tabNavigation;
+    private readonly DispatcherTimer _flashTimer = new() { Interval = TimeSpan.FromMilliseconds(460) };
+    private readonly DispatcherTimer _jumpTimer = new() { Interval = TimeSpan.FromMilliseconds(750) };
     private bool _attached;
 
     public PlayerView()
@@ -52,6 +54,8 @@ public partial class PlayerView : UserControl
         Unloaded += OnUnloaded;
         SizeChanged += (_, _) => ReportViewSize();
 
+        _flashTimer.Tick += (_, _) => { _flashTimer.Stop(); Motion.Hide(FlashBadge); };
+        _jumpTimer.Tick += (_, _) => { _jumpTimer.Stop(); Motion.Hide(Jump); };
         _hideTimer.Tick += OnHideTick;
         _holdTimer.Tick += OnHoldTick;
         _holdWatchdog.Tick += OnHoldWatchdog;
@@ -64,7 +68,7 @@ public partial class PlayerView : UserControl
 
         // Activity, wheel, keys, drag and drop on the overlay
         Overlay.PreviewMouseMove += Overlay_PreviewMouseMove;
-        Overlay.PreviewMouseDown += (_, _) => Ping();
+        Overlay.PreviewMouseDown += (_, _) => { _tabNavigation = false; Ping(); };
         Overlay.MouseWheel += Overlay_MouseWheel;
         Overlay.PreviewKeyDown += Overlay_PreviewKeyDown;
         Overlay.DragOver += (_, e) => { e.Effects = DragDropEffects.Copy; e.Handled = true; };
@@ -80,11 +84,11 @@ public partial class PlayerView : UserControl
             _scrubbing = _vm.IsScrubbing = true;
             if (!SeekSlider.CaptureMouse()) { CancelScrub(); return; }
             ShowControls();
-            PreviewAt(e.GetPosition(SeekSlider).X);
+            PreviewAt(Timeline.RailX(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth));
         }), true);
         SeekSlider.PreviewMouseMove += (_, e) =>
         {
-            double x = e.GetPosition(SeekSlider).X;
+            double x = Timeline.RailX(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth);
             if (_scrubbing) PreviewAt(x);
             else if (_vm != null) SeekSlider.ToolTip = TimeFormat.Format(Timeline.At(x, SeekSlider.ActualWidth, _vm.DurationMs));
         };
@@ -92,7 +96,7 @@ public partial class PlayerView : UserControl
         {
             e.Handled = true;
             if (!_scrubbing || _vm == null) return;
-            var ms = _vm.Timeline.Finish(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth);
+            var ms = _vm.Timeline.Finish(Timeline.RailX(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth), SeekSlider.ActualWidth);
             _scrubbing = _vm.IsScrubbing = false;
             SeekSlider.ReleaseMouseCapture();
             if (ms.HasValue) _vm.SeekTo(ms.Value);
@@ -161,7 +165,7 @@ public partial class PlayerView : UserControl
 
         // Give the native surface a moment to get its window handle before starting playback.
         _ = Dispatcher.BeginInvoke(() => { if (_attached) _vm?.OnViewReady(); }, DispatcherPriority.Background);
-        Motion.EnterScreen(this);
+        // Do not animate the native video surface.
     }
 
     private void OnUnloaded(object sender, RoutedEventArgs e)
@@ -169,6 +173,8 @@ public partial class PlayerView : UserControl
         CancelScrub();
         EndPress(false);
         _attached = false;
+        _flashTimer.Stop();
+        _jumpTimer.Stop();
         _hideTimer.Stop();
         _holdTimer.Stop();
         _holdWatchdog.Stop();
@@ -230,7 +236,13 @@ public partial class PlayerView : UserControl
             case nameof(PlayerViewModel.DurationMs):
                 SyncSlider();
                 break;
+            case nameof(PlayerViewModel.SeekFeedback):
+                _jumpTimer.Stop();
+                if (Jump.Visibility != Visibility.Visible || Jump.Opacity < 1) Motion.Show(Jump, 90, 0);
+                _jumpTimer.Start();
+                break;
             case nameof(PlayerViewModel.ActiveFlyout):
+                if (_vm!.ActiveFlyout != "") ShowControls(Intent.Menu);
                 if (_pressing) EndPress(false);
                 UpdateFlyouts(true);
                 Ping();
@@ -243,7 +255,7 @@ public partial class PlayerView : UserControl
                 break;
             case nameof(PlayerViewModel.IsPlaying):
                 FlashPlayState();
-                if (!_vm!.IsPlaying) { if (_holdFired) EndPress(false); ShowControls(); }
+                if (!_vm!.IsPlaying) { if (_holdFired) EndPress(false); ShowControls(Intent.Pause); }
                 break;
             case nameof(PlayerViewModel.HasError):
                 if (_vm!.HasError) ShowControls();
@@ -284,6 +296,22 @@ public partial class PlayerView : UserControl
         SyncSlider();
     }
 
+    private async void CaptionClick(object sender, RoutedEventArgs e)
+    {
+        if (_vm == null) return;
+        if (int.TryParse((sender as Button)?.Tag?.ToString(), out var delta))
+        {
+            try { await _vm.ResizeCaptions(delta); }
+            catch (Exception ex) { Log.Warn("Resizing subtitles",ex); _vm?.Toast("Could not reload subtitles"); }
+        }
+        else
+        {
+            var sp = ((App)Application.Current).Services;
+            sp.GetRequiredService<SettingsViewModel>().Category = "Subtitles";
+            sp.GetRequiredService<Navigator>().GoTo(Screen.Settings);
+        }
+    }
+
     private void UpdateFlyouts(bool animate)
     {
         string active = _vm?.ActiveFlyout ?? "";
@@ -298,7 +326,7 @@ public partial class PlayerView : UserControl
     {
         if (open)
         {
-            if (flyout.Visibility != Visibility.Visible) Motion.Show(flyout, 170, 10);
+            Motion.Show(flyout, 145, 4);
         }
         else if (flyout.Visibility == Visibility.Visible)
         {
@@ -313,17 +341,17 @@ public partial class PlayerView : UserControl
         var key = _vm.IsPlaying ? "Play" : "Pause";
         FlashIcon.Data = (Geometry?)Application.Current.TryFindResource("Icon." + key);
         Motion.Show(FlashBadge, 120, 0);
-        var t = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(520) };
-        t.Tick += (_, _) => { t.Stop(); Motion.Hide(FlashBadge, 260); };
-        t.Start();
+        _flashTimer.Stop();
+        _flashTimer.Start();
     }
 
     // ================================================================ auto-hide controls
 
     private void Ping() => _lastActivity = DateTime.UtcNow;
 
-    private void ShowControls()
+    private void ShowControls(Intent reason = Intent.Transport, bool edge = false)
     {
+        if (!OverlayPolicy.Reveal(reason, _vm?.IsFullscreen == true, edge, _settings.Current.RevealAnywhere, _pressing || _holdFired)) return;
         Ping();
         if (!_controlsVisible)
         {
@@ -337,9 +365,10 @@ public partial class PlayerView : UserControl
     private void HideControls()
     {
         if (!_controlsVisible) return;
+        if (ControlsLayer.IsKeyboardFocusWithin) Overlay.Focus();
         _controlsVisible = false;
         ControlsLayer.IsHitTestVisible = false;
-        Motion.FadeTo(ControlsLayer, 0, 260);
+        Motion.FadeTo(ControlsLayer, 0, 170);
         Overlay.Cursor = Cursors.None;
     }
 
@@ -347,7 +376,7 @@ public partial class PlayerView : UserControl
     {
         if (_vm == null || !_controlsVisible) return;
         bool keepVisible = !_vm.IsPlaying || _vm.IsAudioOnly || _vm.HasError || !string.IsNullOrEmpty(_vm.ActiveFlyout)
-                           || ControlsLayer.IsKeyboardFocusWithin || _scrubbing || BottomPanel.IsMouseOver || TopBar.IsMouseOver;
+                           || (ControlsLayer.IsKeyboardFocusWithin && KeyboardNavigation.GetIsTabStop(Keyboard.FocusedElement as DependencyObject ?? Overlay) && _tabNavigation) || _scrubbing || BottomPanel.IsMouseOver || TopBar.IsMouseOver;
         if (keepVisible) { Ping(); return; }
         if ((DateTime.UtcNow - _lastActivity).TotalSeconds >= _settings.Current.AutoHideSeconds) HideControls();
     }
@@ -359,7 +388,7 @@ public partial class PlayerView : UserControl
         // Ignore tiny jitter and synthetic moves caused by layout changes.
         if (!Timeline.Reveal(_pressing, _holdFired, p.X - _lastMouse.X, p.Y - _lastMouse.Y)) return;
         _lastMouse = p;
-        ShowControls();
+        ShowControls(Intent.Pointer, p.Y >= Overlay.ActualHeight - 86);
     }
 
     // ================================================================ mouse: click, double-click, press-and-hold
@@ -442,7 +471,6 @@ public partial class PlayerView : UserControl
     {
         if (_vm == null) return;
         _vm.StepVolume(e.Delta > 0 ? 5 : -5);
-        ShowControls();
         e.Handled = true;
     }
 
@@ -450,7 +478,9 @@ public partial class PlayerView : UserControl
 
     private void Overlay_PreviewKeyDown(object sender, KeyEventArgs e)
     {
-        ShowControls();
+        if (e.Key == Key.Tab) { _tabNavigation = true; ShowControls(Intent.Navigate); return; }
+        if (e.Key == Key.Escape && _vm?.ActiveFlyout.Length > 0)
+        { _vm.CloseFlyout(); Overlay.Focus(); e.Handled = true; return; }
         if (_router.HandleKey(e, false)) e.Handled = true;
     }
 

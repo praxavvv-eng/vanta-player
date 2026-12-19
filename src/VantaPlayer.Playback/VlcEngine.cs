@@ -25,7 +25,7 @@ public sealed class VlcEngine : IDisposable
     private Action? _unwire;
     private string _signature = "";
     private EngineOpenOptions _lastOpen = new(DecodingMode.Auto);
-    private int _openSerial;
+    private int _openSerial, _seekSerial;
     private bool _disposed;
 
     public MediaPlayer? MediaPlayer => _queue.Current;
@@ -252,7 +252,9 @@ public sealed class VlcEngine : IDisposable
             {
                 if (serial != Volatile.Read(ref _openSerial)) return;
                 using var media = new Media(lib, path, FromType.FromPath);
-                if (startMs > 1000)
+                if (options.SubtitlePercent > 0)
+                    media.AddOption(":freetype-rel-fontsize=" + Math.Clamp((int)Math.Round(1600d / options.SubtitlePercent), 4, 40));
+                if (startMs > 0)
                     media.AddOption(":start-time=" + (startMs / 1000.0).ToString("0.###", CultureInfo.InvariantCulture));
                 if (options.DisableVlcSubtitleAutodetect) media.AddOption(":no-sub-autodetect-file");
                 if (options.AudioOnly)
@@ -320,9 +322,10 @@ public sealed class VlcEngine : IDisposable
         {
             long ms = Math.Max(0, value);
             int serial = Volatile.Read(ref _openSerial);
+            int seek = Interlocked.Increment(ref _seekSerial);
             _queue.Post(p =>
             {
-                if (serial == Volatile.Read(ref _openSerial) && p.IsSeekable) p.Time = ms;
+                if (serial == Volatile.Read(ref _openSerial) && seek == Volatile.Read(ref _seekSerial) && p.IsSeekable) p.Time = ms;
             });
         }
     }
@@ -332,8 +335,10 @@ public sealed class VlcEngine : IDisposable
     public float Rate => MediaPlayer?.Rate ?? 1f;
     public void SetRate(float rate, Action<bool>? completed = null)
     {
+        int serial = Volatile.Read(ref _openSerial);
         if (!_queue.Post(p =>
         {
+            if (serial != Volatile.Read(ref _openSerial)) return;
             bool accepted = false;
             try { accepted = p.SetRate(rate) == 0 && Math.Abs(p.Rate - rate) < 0.01f; }
             finally { completed?.Invoke(accepted); }

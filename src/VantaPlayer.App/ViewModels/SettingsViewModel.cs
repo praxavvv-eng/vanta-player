@@ -315,6 +315,9 @@ public sealed class SettingsViewModel : ViewModelBase
         get => S.Animations;
         set => Put(S.Animations, value, v => S.Animations = v, after: () => Motion.Level = S.Animations);
     }
+    public bool RevealAnywhere { get => S.RevealAnywhere; set => Put(S.RevealAnywhere,value,v=>S.RevealAnywhere=v); }
+    public int SeekSeconds { get => S.SeekSeconds; set => Put(S.SeekSeconds,Math.Clamp(value,1,60),v=>S.SeekSeconds=v); }
+
     public double AutoHideSeconds
     {
         get => S.AutoHideSeconds;

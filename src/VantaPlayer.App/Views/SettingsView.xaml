@@ -7,8 +7,8 @@
             <Setter Property="Background" Value="{StaticResource SurfaceBrush}"/>
             <Setter Property="BorderBrush" Value="{StaticResource HairlineBrush}"/>
             <Setter Property="BorderThickness" Value="1"/>
-            <Setter Property="CornerRadius" Value="8"/>
-            <Setter Property="Padding" Value="18,14"/>
+            <Setter Property="CornerRadius" Value="3"/>
+            <Setter Property="Padding" Value="16,10"/>
             <Setter Property="Margin" Value="0,0,0,5"/>
         </Style>
         <Style x:Key="Swatch" TargetType="Button">
@@ -67,6 +67,15 @@
             <Grid MaxWidth="860" HorizontalAlignment="Left" Margin="0,10,10,40">
                 <StackPanel>
                 <StackPanel x:Name="SecPlayback" Visibility="{Binding Category, Converter={StaticResource EqualsVis}, ConverterParameter=Playback}">
+                    <Border Style="{StaticResource SettingCard}"><DockPanel>
+                        <CheckBox DockPanel.Dock="Right" Style="{StaticResource ToggleSwitch}" IsChecked="{Binding RevealAnywhere}"/>
+                        <TextBlock Text="Reveal fullscreen controls on movement anywhere" VerticalAlignment="Center"/>
+                    </DockPanel></Border>
+                    <Border Style="{StaticResource SettingCard}"><DockPanel>
+                        <TextBlock DockPanel.Dock="Right" Text="{Binding SeekSeconds, StringFormat={}{0} s}" Width="46" TextAlignment="Right" VerticalAlignment="Center"/>
+                        <Slider DockPanel.Dock="Right" Style="{StaticResource VantaSlider}" Minimum="1" Maximum="60" TickFrequency="1" IsSnapToTickEnabled="True" Width="154" Value="{Binding SeekSeconds}"/>
+                        <TextBlock Text="Arrow key seek interval" VerticalAlignment="Center"/>
+                    </DockPanel></Border>
                     <Border Style="{StaticResource SettingCard}">
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
