@@ -796,6 +796,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private readonly Dictionary<string,bool> _attachedTracks = new(StringComparer.OrdinalIgnoreCase);
     private int _reloadEpoch;
     public string CaptionSize => Settings.SubtitleSizePercent + "%";
+    public event Action<bool>? CaptionSurface;
     public async Task ResizeCaptions(int delta)
     {
         Settings.SubtitleSizePercent = delta == 0 ? 100 : Math.Clamp(Settings.SubtitleSizePercent + delta, 50, 300);
@@ -814,6 +815,25 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _prefTimer.Stop();
         Toast("Reloading text subtitles…");
         Timeline.Reset();
+        // VLC 3 can inherit the font size from the instance even after a media reload.
+        var config = EngineConfig.FromSettings(Settings);
+        if (_engine.NeedsRecreate(config))
+        {
+            try
+            {
+                CaptionSurface?.Invoke(false);
+                _engine.Recreate(config);
+                if (!_engine.IsInitialized) { ShowError(FriendlyErrors.EngineMissing); return; }
+                CaptionSurface?.Invoke(true);
+                _engine.SetEqualizerPreset(Settings.EqualizerPreset);
+            }
+            catch (Exception ex)
+            {
+                Log.Error("Reattaching video for subtitle sizing failed", ex);
+                ShowError("Could not reconnect video. Reopen the file to continue.");
+                return;
+            }
+        }
         if (!_engine.Open(path, at, new EngineOpenOptions(Settings.Decoding, Rotation, true, false, Settings.SubtitleSizePercent)))
         { Toast("Could not reload subtitles"); return; }
         bool Current() => !_disposed && ticket == _reloadEpoch && path == CurrentPath;

@@ -44,6 +44,8 @@ public partial class MainWindow : Window, IWindowHost
         WindowChrome.SetWindowChrome(this, _chrome);
 
         InitializeComponent();
+        Width = Math.Min(Width, SystemParameters.WorkArea.Width);
+        Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         DataContext = vm;
         _windowService.Attach(this);
 

@@ -6,9 +6,13 @@ A native Windows player for local video, music and subtitles. Open a file, drop 
 
 **[Windows x64 downloads](https://github.com/praxavvv-eng/vanta-player/releases)** · [Guide](docs/USER-GUIDE.md) · [Changes](CHANGELOG.md) · [Test coverage](DEVELOPMENT_STATUS.md)
 
-## Install the preview
+## [3.0 Immersive Edition · Release candidate 1](https://github.com/praxavvv-eng/vanta-player/releases/tag/v3.0.0-rc.1)
 
-Choose the 3.0 Immersive Edition preview on the Releases page when available. For Windows 10 or 11 x64, pick the file ending in **Setup.exe**. Close an older VANTA window, double-click the installer and follow the prompts. The installer is unsigned.
+[Windows x64 installer](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/VANTA-3.0.0-rc.1-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/VANTA-3.0.0-rc.1-Windows-x64-Portable.zip) · [Source](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/VANTA-3.0.0-rc.1-Source.zip) · [SHA-256](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/SHA256SUMS.txt)
+
+[Windows build and tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50482342113) · [All versions](https://github.com/praxavvv-eng/vanta-player/releases)
+
+For Windows 10 or 11 x64, pick the file ending in **Setup.exe**. Close an older VANTA window, double-click the installer and follow the prompts. The installer is unsigned.
 
 For a portable copy, extract the entire **Portable.zip** and open **VantaPlayer.exe**. Keep the libvlc folder alongside it. Both editions include the runtime and share per-user settings and history. The Source archive is for developers.
 

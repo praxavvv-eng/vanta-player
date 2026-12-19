@@ -1,5 +1,7 @@
 ## Windows x64 preview
 
+RC2 refreshes the VLC text renderer when changing size and fits the initial window to smaller desktops.
+
 Download **Setup.exe** for a normal installation. Close the previous player, run Setup and open a local file. For portable playback extract the entire Portable archive. Both builds are unsigned and include .NET and VLC. Checksums are provided separately.
 
 ### Immersive playback

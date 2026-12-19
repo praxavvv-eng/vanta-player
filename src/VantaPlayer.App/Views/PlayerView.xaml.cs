@@ -139,6 +139,8 @@ public partial class PlayerView : UserControl
         _attached = true;
 
         var owner = _vm;
+        owner.CaptionSurface -= AttachCaptionSurface;
+        owner.CaptionSurface += AttachCaptionSurface;
         if (!owner.Engine.IsInitialized)
         {
             await owner.Engine.InitializeAsync(VantaPlayer.Playback.EngineConfig.FromSettings(_settings.Current));
@@ -170,11 +172,17 @@ public partial class PlayerView : UserControl
         // Do not animate the native video surface.
     }
 
+    private void AttachCaptionSurface(bool attach)
+    {
+        Video.MediaPlayer = attach ? _vm?.Engine.MediaPlayer : null;
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         CancelScrub();
         EndPress(false);
         _attached = false;
+        if (_vm != null) _vm.CaptionSurface -= AttachCaptionSurface;
         _flashTimer.Stop();
         _jumpTimer.Stop();
         _hideTimer.Stop();

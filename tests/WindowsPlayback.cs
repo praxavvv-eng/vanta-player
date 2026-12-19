@@ -48,7 +48,7 @@ public partial class App {
  void Note(string s)=>File.AppendAllText("artifacts/logs/playback.txt",s+"\n");
  void Require(bool ok,string label){if(!ok) throw new InvalidOperationException(label);}
  try{
- win.Activate(); await Task.Delay(1100);
+ win.Width=960; win.Height=620; win.Left=24; win.Top=28; win.Activate(); await Task.Delay(1100);
  var vm=Services.GetRequiredService<MainViewModel>();
  vm.Home.OpenSettingsCommand.Execute(null);await Task.Delay(700);
  await Services.GetRequiredService<MediaOpener>().OpenPathsAsync(new[]{Path.GetFullPath("tests/Media/Orbit.mp4")});
@@ -70,17 +70,17 @@ public partial class App {
 
  Capture(layer,"Windowed");
  foreach(string name in new[]{"Audio","Subtitles","Speed"}){
- p.OpenFlyoutCommand.Execute(name);await Task.Delay(440);p.CloseFlyout();await Task.Delay(230);
+ p.OpenFlyoutCommand.Execute(name);await Task.Delay(440);Capture(layer,name);p.CloseFlyout();await Task.Delay(230);
  }
  p.ToggleFullscreenCommand.Execute(null);await Task.Delay(700);Note($"fullscreen {p.IsFullscreen} {p.State}");
  Capture(layer,"Fullscreen");
  Require(p.IsFullscreen && !p.IsPlaying,"Fullscreen pause");
  Note($"before size {p.Engine.CurrentAudioId} {p.Engine.CurrentSubtitleId} {p.Engine.TimeMs}");
- await p.ResizeCaptions(25);await Task.Delay(1000);
+ await p.ResizeCaptions(50);await Task.Delay(1000);
  Require(!p.IsPlaying && Math.Abs(p.Engine.TimeMs-6000)<500,"Caption reload");
  Capture(layer,"Resized");
  Note($"after size {p.Engine.CurrentAudioId} {p.Engine.CurrentSubtitleId} {p.Engine.TimeMs} {p.State}");
- p.TogglePlay();await Task.Delay(700);p.SetSpeed(1.25f);await Task.Delay(4500);
+ p.TogglePlay();await Task.Delay(1300);Capture(layer,"PlayingResized");p.SetSpeed(1.25f);await Task.Delay(4500);
  double Opacity()=>((FrameworkElement)view.FindName("ControlsLayer")).Opacity;
  long before=p.Engine.TimeMs;
  Note($"controls {((FrameworkElement)view.FindName("ControlsLayer")).Opacity}");
