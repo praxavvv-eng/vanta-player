@@ -1,5 +1,7 @@
 # 3.0.0 preview
 
+RC2 rebuilds the native renderer when changing subtitle size and limits the initial window to the desktop work area. Windows builds use SDK 10.0.405.
+
 Fullscreen gains a single edge row and separate seek feedback. Windowed controls leave the floating panel behind. Native position checks, queued seek replacement and thumb-aware mapping improve the timeline. Added subtitle size controls, keyboard interval settings and a native WPF regression test. Existing settings and database schema are retained.
 
 # 2.0.0 preview

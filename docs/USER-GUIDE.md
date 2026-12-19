@@ -22,7 +22,8 @@ Move near the bottom in fullscreen or press Tab to reveal controls. Enable movem
 * **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 2×). Release to restore the previous speed. Hidden controls stay hidden while holding.
 * Click anywhere along the seek bar, or drag to preview the time and release to seek. The player stays paused if it was paused. A lost capture cancels the preview.
 * Mouse wheel: volume.
-* Bottom bar: timeline, volume, previous / back 10 s / play / forward 10 s / next, subtitles, audio, speed, display mode, more, fullscreen.
+* In fullscreen the bottom row contains play, volume, time, the timeline, subtitles, audio, More and the exit button. Press Right twice for a brief +10s indicator with the default interval.
+* Windowed controls include the following items — timeline, volume, previous / back 10 s / play / forward 10 s / next, subtitles, audio, speed, display mode, more, fullscreen.
 
 ## Keyboard shortcuts (defaults, changeable in Settings -> Keyboard)
 | Key | Action |
@@ -49,6 +50,7 @@ Move near the bottom in fullscreen or press Tab to reveal controls. Enable movem
 | Ctrl+O / Ctrl+Shift+O / Ctrl+, | Open video / open folder / settings |
 
 ## Subtitles
+* Open Subtitles while watching to pick a language, change delay or adjust text size. Use minus or plus for 25 percentage points, or reset to 100%. Pause briefly after the last click while the video reloads. On non-seekable media, the choice applies to a later video. If the current line disappears, seek briefly to refresh it. Image subtitles have fixed lettering.
 * Embedded tracks are detected automatically. Files next to the video with the same name (`Movie.srt`, `Movie.en.ass`, ...) and files in a `Subs` folder are loaded automatically.
 * Appearance (size, colour, outline, shadow, background, position) is in Settings -> Subtitles. Subtitle appearance changes are applied the next time a video is opened or when you return from Settings (the video restarts at the same position).
 * ASS/SSA subtitles keep their own styling; the appearance options mainly affect plain-text subtitles (SRT, VTT).

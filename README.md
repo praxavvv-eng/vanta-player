@@ -6,11 +6,11 @@ A native Windows player for local video, music and subtitles. Open a file, drop 
 
 **[Windows x64 downloads](https://github.com/praxavvv-eng/vanta-player/releases)** · [Guide](docs/USER-GUIDE.md) · [Changes](CHANGELOG.md) · [Test coverage](DEVELOPMENT_STATUS.md)
 
-## [3.0 Immersive Edition · Release candidate 1](https://github.com/praxavvv-eng/vanta-player/releases/tag/v3.0.0-rc.1)
+## [3.0 Immersive Edition · Release candidate 2](https://github.com/praxavvv-eng/vanta-player/releases/tag/v3.0.0-rc.2)
 
-[Windows x64 installer](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/VANTA-3.0.0-rc.1-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/VANTA-3.0.0-rc.1-Windows-x64-Portable.zip) · [Source](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/VANTA-3.0.0-rc.1-Source.zip) · [SHA-256](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.1/SHA256SUMS.txt)
+[Windows x64 installer](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Windows-x64-Portable.zip) · [Source](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Source.zip) · [SHA-256](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/SHA256SUMS.txt)
 
-[Windows build and tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50482342113) · [All versions](https://github.com/praxavvv-eng/vanta-player/releases)
+[Windows build and tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50482885846) · [All versions](https://github.com/praxavvv-eng/vanta-player/releases)
 
 For Windows 10 or 11 x64, pick the file ending in **Setup.exe**. Close an older VANTA window, double-click the installer and follow the prompts. The installer is unsigned.
 
@@ -36,7 +36,11 @@ Move toward the bottom of the screen or press Tab to show fullscreen controls. A
 
 [Windowed](docs/screenshots/Playback.png) · [Fullscreen](docs/screenshots/Fullscreen.png) · [Subtitles](docs/screenshots/Subtitles.png) · [Settings](docs/screenshots/Settings.png)
 
-These captures show the running WPF interface. Native video is rendered separately and is absent from these images. Physical pointer, mixed-DPI and prolonged playback checks are still pending.
+![Fullscreen playback with text subtitles](docs/screenshots/Fullscreen.png)
+
+[Seek feedback at 150% subtitle size](docs/screenshots/Jump.png) · [Temporary 2× speed](docs/screenshots/Hold.png)
+
+Playback captures come from the RC2 Windows test with the generated Orbit clip. After resizing, a caption may disappear until playback advances or you seek. Physical pointer, mixed-DPI and prolonged playback checks are still pending.
 
 ## Development
 
