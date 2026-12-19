@@ -1,5 +1,15 @@
 # VANTA Player
 
+## [3.0 Immersive Edition · Release candidate 2](https://github.com/praxavvv-eng/vanta-player/releases/tag/v3.0.0-rc.2)
+
+[Windows x64 installer](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Windows-x64-Setup.exe) · [Portable ZIP](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Windows-x64-Portable.zip) · [Source](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Source.zip) · [SHA-256](https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/SHA256SUMS.txt)
+
+[Windows build and tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50482885846) · [All versions](https://github.com/praxavvv-eng/vanta-player/releases)
+
+The unsigned preview includes VLC and .NET. Run Setup or extract the entire portable ZIP. The [3.0 branch](https://github.com/praxavvv-eng/vanta-player/tree/dev/vanta-3.0-immersive) contains the new interface, screenshots and guide. The code on main still targets 1.0.
+
+## Version 1.0 on this branch
+
 A premium, AMOLED-black video **and audio** player for Windows 10/11 (x64). Built with C# / .NET 10, WPF and LibVLC.
 Local-only: no account, no cloud, no analytics.
 
