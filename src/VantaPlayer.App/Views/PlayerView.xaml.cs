@@ -302,7 +302,7 @@ public partial class PlayerView : UserControl
         if (int.TryParse((sender as Button)?.Tag?.ToString(), out var delta))
         {
             try { await _vm.ResizeCaptions(delta); }
-            catch (Exception ex) { Log.Warn("Resizing subtitles",ex); _vm?.Toast("Could not reload subtitles"); }
+            catch (Exception ex) { Log.Warn("Resizing subtitles", ex); _vm?.Toast("Could not reload subtitles"); }
         }
         else
         {

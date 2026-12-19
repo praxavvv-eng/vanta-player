@@ -86,8 +86,8 @@ public static class ShortcutCatalog
     private static readonly (ShortcutAction Action, string Label, string Category, string Default)[] Entries =
     {
         (ShortcutAction.PlayPause, "Play / Pause", "Playback", "Space"),
-        (ShortcutAction.SeekBackSmall, "Seek back 5 seconds", "Playback", "Left"),
-        (ShortcutAction.SeekForwardSmall, "Seek forward 5 seconds", "Playback", "Right"),
+        (ShortcutAction.SeekBackSmall, "Seek back one interval", "Playback", "Left"),
+        (ShortcutAction.SeekForwardSmall, "Seek forward one interval", "Playback", "Right"),
         (ShortcutAction.SeekBackLarge, "Seek back 30 seconds", "Playback", "Shift+Left"),
         (ShortcutAction.SeekForwardLarge, "Seek forward 30 seconds", "Playback", "Shift+Right"),
         (ShortcutAction.SpeedDown, "Decrease speed", "Playback", "["),

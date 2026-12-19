@@ -139,6 +139,7 @@
 
                         <!-- Subtitles -->
                         <Border x:Name="SubtitlesFlyout" Style="{StaticResource GlassFlyout}" Width="320">
+                            <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <TextBlock Text="SUBTITLES" Style="{StaticResource OverlineText}" Margin="8,0,0,8"/>
                                 <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
@@ -178,10 +179,12 @@
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
+                            </ScrollViewer>
                         </Border>
 
                         <!-- Audio -->
                         <Border x:Name="AudioFlyout" Style="{StaticResource GlassFlyout}" Width="320">
+                            <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <TextBlock Text="AUDIO TRACK" Style="{StaticResource OverlineText}" Margin="8,0,0,8"/>
                                 <ScrollViewer MaxHeight="230" VerticalScrollBarVisibility="Auto">
@@ -212,10 +215,12 @@
                                     </StackPanel>
                                 </Grid>
                             </StackPanel>
+                            </ScrollViewer>
                         </Border>
 
                         <!-- Speed -->
                         <Border x:Name="SpeedFlyout" Style="{StaticResource GlassFlyout}" Width="340">
+                            <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <Grid Margin="8,0,0,6">
                                     <StackPanel>
@@ -257,10 +262,12 @@
                                     <TextBlock Grid.Column="2" Text="4x" Style="{StaticResource MutedText}" VerticalAlignment="Center"/>
                                 </Grid>
                             </StackPanel>
+                            </ScrollViewer>
                         </Border>
 
                         <!-- Display -->
                         <Border x:Name="DisplayFlyout" Style="{StaticResource GlassFlyout}" Width="340">
+                            <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <TextBlock Text="DISPLAY" Style="{StaticResource OverlineText}" Margin="8,0,0,8"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Fit" Command="{Binding SetDisplayModeCommand}" CommandParameter="Fit"
@@ -339,10 +346,12 @@
                                     </Button>
                                 </Grid>
                             </StackPanel>
+                            </ScrollViewer>
                         </Border>
 
                         <!-- More -->
                         <Border x:Name="MoreFlyout" Style="{StaticResource GlassFlyout}" Width="280">
+                            <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Playback speed" Command="{Binding OpenFlyoutCommand}" CommandParameter="Speed"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Picture and zoom" Command="{Binding OpenFlyoutCommand}" CommandParameter="Display" Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
@@ -357,6 +366,7 @@
                                     <Button Style="{StaticResource FlyoutItem}" Content="Show video info" Command="{Binding ToggleInfoCommand}" Tag="{Binding ShowInfo}"/>
                                 </StackPanel>
                             </StackPanel>
+                            </ScrollViewer>
                         </Border>
                     </Grid>
 

@@ -38,4 +38,10 @@
     <Resource Include="..\..\assets\vanta.ico" Link="Assets\vanta.ico" />
     <None Include="..\..\THIRD-PARTY-LICENSES.md" Link="THIRD-PARTY-LICENSES.md" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
+  <PropertyGroup Condition="'$(VantaSmoke)' == 'true'">
+    <DefineConstants>$(DefineConstants);VANTA_SMOKE</DefineConstants>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(VantaSmoke)' == 'true'">
+    <Compile Include="../../tests/WindowsPlayback.cs" />
+  </ItemGroup>
 </Project>

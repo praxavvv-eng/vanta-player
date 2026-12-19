@@ -69,6 +69,16 @@ jobs:
         shell: pwsh
         run: ./scripts/build-windows.ps1 -Configuration Release
 
+      - name: Native playback and fullscreen shortcut regression
+        shell: pwsh
+        run: |
+          dotnet build src/VantaPlayer.App -c Release --no-restore -p:VantaSmoke=true
+          if ($LASTEXITCODE) { throw "Smoke build failed" }
+          $exe = "src/VantaPlayer.App/bin/Release/net10.0-windows/win-x64/VantaPlayer.exe"
+          $app = Start-Process $exe -WorkingDirectory $PWD -PassThru
+          if (!$app.WaitForExit(100000)) { $app.Kill(); throw "Playback timeout" }
+          Get-Content artifacts/logs/playback.txt
+          if ((Get-Content artifacts/logs/playback.txt -Tail 1) -ne "PASS") { throw "Playback check failed" }
       - name: Calculate checksums
         shell: pwsh
         run: |
@@ -136,6 +146,9 @@ jobs:
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/download-artifact@v4
         with:
           merge-multiple: true
@@ -145,4 +158,11 @@ jobs:
         run: |
           $options = @()
           if ($env:GITHUB_REF_NAME -match '-') { $options += '--prerelease' }
-          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag @options --notes "Unsigned Windows x64 build. Interactive hardware and format testing is ongoing." VANTA-Setup.exe VANTA-Portable.zip VANTA-Project.zip SHA256SUMS.txt
+          $version = $env:GITHUB_REF_NAME.TrimStart('v')
+          $prefix = "VANTA-$version-Windows-x64"
+          Rename-Item VANTA-Setup.exe "$prefix-Setup.exe"
+          Rename-Item VANTA-Portable.zip "$prefix-Portable.zip"
+          Rename-Item VANTA-Project.zip "VANTA-$version-Source.zip"
+          $files = @("$prefix-Setup.exe","$prefix-Portable.zip","VANTA-$version-Source.zip")
+          Get-FileHash $files | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt -Encoding ascii
+          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag @options --title "VANTA Player $version — Immersive Edition" --notes-file docs/RELEASE.md @files SHA256SUMS.txt

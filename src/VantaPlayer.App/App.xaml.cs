@@ -51,6 +51,9 @@ public partial class App : Application
                 Services.GetRequiredService<DialogService>());
             MainWindow = window;
             window.Show();
+#if VANTA_SMOKE
+            RunPlaybackCheck(window);
+#endif
 
             // A video passed on the command line (file association, "Open with", drag onto the exe).
             var args = e.Args.Where(a => File.Exists(a) || Directory.Exists(a)).ToList();
