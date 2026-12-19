@@ -10,7 +10,7 @@ Use a local seekable clip with a known duration. Click at 10%, 50% and 90%, then
 
 # Testing checklist for your laptop
 
-A green GitHub build only proves the code **compiled and packaged**. Everything below needs a real Windows machine.
+The automated checks above cover a short generated clip. Use this additional checklist for physical devices and a wider range of media.
 Please tick what works and tell me what doesn't (a short note like "subtitles from the S key do nothing" is perfect).
 
 Status key: `[ ]` not yet tested by anyone, `[x]` works, `[!]` problem.
