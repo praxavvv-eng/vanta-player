@@ -21,7 +21,7 @@ public partial class App : Application
 
         AppPaths.EnsureCreated();
         Log.Init(AppPaths.LogDir);
-        Log.Info("VANTA Player starting. OS: " + Environment.OSVersion + ", 64-bit process: " + Environment.Is64BitProcess);
+        Log.Info("Aven starting. OS: " + Environment.OSVersion + ", 64-bit process: " + Environment.Is64BitProcess);
 
         DispatcherUnhandledException += (_, args) =>
         {
@@ -65,8 +65,8 @@ public partial class App : Application
         {
             Log.Error("Startup failed", ex);
             MessageBox.Show(
-                "VANTA Player couldn't start.\n\nPlease try again. If the problem continues, reinstall the app.\nDetails were saved in:\n" + AppPaths.LogDir,
-                "VANTA Player", MessageBoxButton.OK, MessageBoxImage.Error);
+                "Aven couldn't start.\n\nPlease try again. If the problem continues, reinstall the app.\nDetails were saved in:\n" + AppPaths.LogDir,
+                "Aven", MessageBoxButton.OK, MessageBoxImage.Error);
             Shutdown(1);
         }
     }
@@ -112,7 +112,7 @@ public partial class App : Application
             bool wasPlayer = nav.Current == Screen.Player;
             Services?.GetService<PlayerViewModel>()?.OnFocusLost();
             nav.GoTo(Screen.Home);
-            dialogs?.ShowToast(wasPlayer ? "Something went wrong with that video." : "Something went wrong. VANTA recovered.");
+            dialogs?.ShowToast(wasPlayer ? "Something went wrong with that video." : "Something went wrong. Aven recovered.");
         }
         catch (Exception ex)
         {
@@ -132,7 +132,7 @@ public partial class App : Application
         {
             Log.Warn("Cleanup on exit failed", ex);
         }
-        Log.Info("VANTA Player exited");
+        Log.Info("Aven exited");
         base.OnExit(e);
     }
 }

@@ -314,8 +314,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private void BuildCommands()
     {
         TogglePlayCommand = new RelayCommand(TogglePlay);
-        SeekBackCommand = new RelayCommand(() => SeekRelative(-10000));
-        SeekForwardCommand = new RelayCommand(() => SeekRelative(10000));
+        SeekBackCommand = new RelayCommand(() => SeekRelative(-1000L * SeekStep));
+        SeekForwardCommand = new RelayCommand(() => SeekRelative(1000L * SeekStep));
         NextCommand = new AsyncRelayCommand(NextAsync, () => HasNext);
         PreviousCommand = new AsyncRelayCommand(PreviousAsync);
         ToggleMuteCommand = new RelayCommand(() => IsMuted = !IsMuted);
@@ -370,8 +370,10 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     }
 
     /// <summary>Starts a new queue right away when the player screen is already showing (e.g. Ctrl+O while watching).</summary>
-    public void OpenQueueAndStart(IReadOnlyList<string> paths, int index)
+    private string[] _dropped = [], _forCurrent = [];
+    public void OpenQueueAndStart(IReadOnlyList<string> paths, int index, IReadOnlyList<string>? subs = null)
     {
+        _dropped = subs?.Distinct(StringComparer.OrdinalIgnoreCase).ToArray() ?? [];
         OpenQueue(paths, index);
         if (_viewAttached && _engine.IsInitialized)
         {
@@ -383,6 +385,9 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// <summary>Called by the view before it attaches the video surface. Rebuilds the engine if needed.</summary>
     public bool PrepareEngine()
     {
+        OnPropertyChanged(nameof(SeekStep));
+        OnPropertyChanged(nameof(BackHint));
+        OnPropertyChanged(nameof(ForwardHint));
         var cfg = EngineConfig.FromSettings(_settings.Current);
         if (!_engine.IsInitialized) _engine.Initialize(cfg);
         else if (_engine.NeedsRecreate(cfg))
@@ -440,6 +445,9 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         SaveProgress(false);            // remember where the previous video stopped
         ResetPerMediaState();
 
+        _prefTimer.Stop();
+        _forCurrent = _dropped;
+        _dropped = [];
         _attachedTracks.Clear();
         _reloadEpoch++;
         _burst.Reset();
@@ -601,7 +609,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _engine.SetSubtitleDelayMs(SubtitleDelayMs);
         _engine.SetAudioDelayMs(AudioDelayMs);
 
-        if (!IsAudioOnly && s.AutoLoadExternalSubtitles && CurrentPath != null && !_externalSubsLoaded)
+        if (!IsAudioOnly && (s.AutoLoadExternalSubtitles || _forCurrent.Length > 0) && CurrentPath != null && !_externalSubsLoaded)
         {
             _externalSubsLoaded = true;
             _ = LoadAutomaticSubtitlesAsync(CurrentPath, s.PreferredSubtitleLanguage != "Off");
@@ -616,12 +624,13 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void OnEnded()
     {
-        if (_disposed) return;
+        if (_disposed || State != PlaybackState.Ended || _engine.CurrentPath != CurrentPath) return;
+        PositionMs = DurationMs;
         EndHold();
         var path = CurrentPath;
         long dur = DurationMs;
         if (path != null)
-            _ = Task.Run(() => { try { _library.SaveProgress(path, 0, dur, true); } catch (Exception ex) { Log.Warn("Save progress failed", ex); } });
+            _progress.Submit(path, () => { try { _library.SaveProgress(path, 0, dur, true); } catch (Exception ex) { Log.Warn("Save progress failed", ex); } });
 
         if (LoopCurrent)
         {
@@ -630,6 +639,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
         if (_settings.Current.AutoPlayNext && _queue.HasNext)
         {
+            if (Settings.EpisodeNotice) Toast("Playing next episode");
             _ = NextAsync();
             return;
         }
@@ -667,6 +677,9 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
     }
 
+    public int SeekStep => Math.Clamp(Settings.SeekSeconds, 1, 60);
+    public string BackHint => $"Back {SeekStep} seconds";
+    public string ForwardHint => $"Forward {SeekStep} seconds";
     public string SeekFeedback { get; private set; } = "";
     public void SeekRelative(long deltaMs)
     {
@@ -802,9 +815,23 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         Settings.SubtitleSizePercent = delta == 0 ? 100 : Math.Clamp(Settings.SubtitleSizePercent + delta, 50, 300);
         OnPropertyChanged(nameof(CaptionSize));
         _settings.NotifyChanged();
-        int ticket = ++_reloadEpoch;
+        int media = _reloadEpoch;
+        int ticket = ++_resizeRequest;
         await Task.Delay(420);
-        if (ticket != _reloadEpoch || _disposed || CurrentPath == null || IsAudioOnly) return;
+        if (ticket != _resizeRequest || media != _reloadEpoch) return;
+        await _resizeGate.WaitAsync();
+        try
+        {
+            if (ticket == _resizeRequest && media == _reloadEpoch) await ReloadText(media);
+        }
+        finally { _resizeGate.Release(); }
+    }
+
+    private int _resizeRequest;
+    private readonly SemaphoreSlim _resizeGate = new(1);
+    private async Task ReloadText(int ticket)
+    {
+        if (_disposed || CurrentPath == null || IsAudioOnly) return;
         if (!CanSeek) { Toast("Size saved for the next video"); return; }
         EndHold();
         long at = Timeline.Pending ?? _engine.TimeMs;
@@ -858,7 +885,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _engine.SetSubtitle(sub);
         _engine.SetAudioDelayMs(AudioDelayMs);
         _engine.SetSubtitleDelayMs(SubtitleDelayMs);
-        await Task.Delay(300);
+        // Re-evaluate cues that began before the reload after selecting the track.
+        await Task.Delay(150);
+        if (!Current()) return;
+        if (Timeline.Pending == null) _engine.TimeMs = paused ? at : Math.Max(at, _engine.TimeMs);
+        await Task.Delay(150);
         if (!Current()) return;
         RefreshTracks();
         if (_engine.CurrentSubtitleId != sub || _engine.CurrentAudioId != audio) Toast("Check track selection after reload");
@@ -963,12 +994,14 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (!_engine.IsInitialized || !HasMedia) return;
         if (IsAudioOnly) { Toast("Subtitles aren't available for audio files"); return; }
         bool exists = File.Exists(path);
+        int epoch = _reloadEpoch;
         bool added = false;
         if (ExternalTrackFeedback.CanAttemptSubtitle(path, exists))
         {
             try { added = await _engine.AddSubtitleFileAsync(path, true); }
             catch (Exception ex) { Log.Warn("Loading subtitle failed: " + path, ex); }
         }
+        if (epoch != _reloadEpoch) return;
         if (added) _attachedTracks[path] = true;
         Toast(ExternalTrackFeedback.Subtitle(path, exists, added));
         if (added) { _trackTimer.Stop(); _trackTimer.Start(); }
@@ -977,15 +1010,19 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// <summary>Same-name subtitle files found next to the video. Failures are logged; the user is told only if none could be used.</summary>
     private async Task LoadAutomaticSubtitlesAsync(string videoPath, bool selectFirst)
     {
-        var subs = SubtitleFinder.Find(videoPath);
+        int epoch = _reloadEpoch;
+        var explicitSubs = _forCurrent;
+        var found = Settings.AutoLoadExternalSubtitles ? await Task.Run(() => SubtitleFinder.Find(videoPath)) : [];
+        var subs = explicitSubs.Concat(found).Distinct(StringComparer.OrdinalIgnoreCase).ToList();
+        if (explicitSubs.Length > 0) selectFirst = true;
         if (subs.Count == 0) return;
         int loaded = 0;
         for (int i = 0; i < subs.Count; i++)
         {
-            if (!string.Equals(videoPath, CurrentPath, StringComparison.OrdinalIgnoreCase)) return;   // video changed meanwhile
+            if (epoch != _reloadEpoch || !string.Equals(videoPath, CurrentPath, StringComparison.OrdinalIgnoreCase)) return;   // video changed meanwhile
             try
             {
-                if (await _engine.AddSubtitleFileAsync(subs[i], i == 0 && selectFirst)) { loaded++; _attachedTracks[subs[i]] = true; }
+                if (await _engine.AddSubtitleFileAsync(subs[i], i == 0 && selectFirst)) { if (epoch != _reloadEpoch) return; loaded++; _attachedTracks[subs[i]] = true; }
                 else Log.Warn("LibVLC did not accept subtitle file " + subs[i]);
             }
             catch (Exception ex) { Log.Warn("Could not load subtitle " + subs[i], ex); }
@@ -1014,12 +1051,14 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (!HasMedia || !_engine.IsInitialized) return;
         if (IsAudioOnly) { Toast("Open a video first to add an extra audio track"); return; }
         bool exists = File.Exists(path);
+        int epoch = _reloadEpoch;
         bool added = false;
         if (ExternalTrackFeedback.CanAttemptAudio(path, exists))
         {
             try { added = await _engine.AddAudioFileAsync(path, true); }
             catch (Exception ex) { Log.Warn("Loading audio failed: " + path, ex); }
         }
+        if (epoch != _reloadEpoch) return;
         if (added) _attachedTracks[path] = false;
         Toast(ExternalTrackFeedback.Audio(path, exists, added));
         if (added) { _trackTimer.Stop(); _trackTimer.Start(); }
@@ -1200,6 +1239,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// <summary>Mouse/keyboard handlers call this when the window loses focus or the view unloads.</summary>
     public void OnFocusLost() => EndHold();
 
+    private readonly OrderedProgress _progress = new();
     private void SaveProgress(bool synchronous)
     {
         var path = CurrentPath;
@@ -1211,8 +1251,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             try { _library.SaveProgress(path, pos, dur, completed); }
             catch (Exception ex) { Log.Warn("Saving progress failed", ex); }
         }
-        if (synchronous) Write();
-        else _ = Task.Run(Write);
+        _progress.Submit(path, Write, synchronous);
     }
 
     public void Shutdown()
@@ -1220,6 +1259,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         EndHold();
         SaveProgress(true);
+        _reloadEpoch++;
         _saveTimer.Stop();
     }
 
@@ -1228,6 +1268,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         Shutdown();
         _disposed = true;
+        _seekCheck.Stop();
+        _trackTimer.Stop();
+        _prefTimer.Stop();
+        _toastTimer.Stop();
+        _engine.TimeChanged -= OnEngineTime;
         _engine.Dispose();
     }
 

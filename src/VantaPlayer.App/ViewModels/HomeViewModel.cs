@@ -147,7 +147,7 @@ public sealed class HomeViewModel : ViewModelBase
         }
     }
 
-    private string FriendlyHint() => "please reinstall VANTA Player (details are in the log folder).";
+    private string FriendlyHint() => "please reinstall Aven (details are in the log folder).";
 
     // ============================================================ loading
 
@@ -264,7 +264,7 @@ public sealed class HomeViewModel : ViewModelBase
     private async Task RemoveItemAsync(object? p)
     {
         if (p is not MediaItem item) return;
-        bool ok = await _dialogs.ConfirmAsync("Remove from VANTA?",
+        bool ok = await _dialogs.ConfirmAsync("Remove from Aven?",
             $"\"{item.Title}\" will be removed from your library and history. The video file itself is not deleted.", "Remove");
         if (!ok) return;
         var path = item.Path;

@@ -10,7 +10,7 @@ public enum DatabaseFailure
     Permission,
     /// <summary>Disk error, full disk, path problems.</summary>
     IoError,
-    /// <summary>The database was written by a newer version of VANTA.</summary>
+    /// <summary>The database was written by a newer version of Aven.</summary>
     NewerVersion,
     /// <summary>Anything else, including failed schema migrations.</summary>
     Other
@@ -33,11 +33,11 @@ public static class DatabaseErrorClassifier
     /// <summary>A short, non-technical explanation for the user.</summary>
     public static string UserMessage(DatabaseFailure failure) => failure switch
     {
-        DatabaseFailure.Corruption => "Your library file was damaged, so VANTA set it aside and started a fresh one. Your videos were not touched.",
-        DatabaseFailure.Locked => "Your library is in use by another program, so VANTA is running without saving. Close the other program and restart VANTA.",
-        DatabaseFailure.Permission => "VANTA isn't allowed to write to its data folder, so changes won't be saved this time. Your existing library was not changed.",
-        DatabaseFailure.IoError => "VANTA couldn't read its data folder (disk problem?), so changes won't be saved this time. Your existing library was not changed.",
+        DatabaseFailure.Corruption => "Your library file was damaged, so Aven set it aside and started a fresh one. Your videos were not touched.",
+        DatabaseFailure.Locked => "Your library is in use by another program, so Aven is running without saving. Close the other program and restart Aven.",
+        DatabaseFailure.Permission => "Aven isn't allowed to write to its data folder, so changes won't be saved this time. Your existing library was not changed.",
+        DatabaseFailure.IoError => "Aven couldn't read its data folder (disk problem?), so changes won't be saved this time. Your existing library was not changed.",
         DatabaseFailure.NewerVersion => "Your library was created by a newer version of VANTA, so this version is running without saving to avoid damaging it.",
-        _ => "VANTA couldn't open its library, so changes won't be saved this time. Your existing library was not changed."
+        _ => "Aven couldn't open its library, so changes won't be saved this time. Your existing library was not changed."
     };
 }

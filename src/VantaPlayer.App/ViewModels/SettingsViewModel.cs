@@ -316,6 +316,9 @@ public sealed class SettingsViewModel : ViewModelBase
         set => Put(S.Animations, value, v => S.Animations = v, after: () => Motion.Level = S.Animations);
     }
     public bool RevealAnywhere { get => S.RevealAnywhere; set => Put(S.RevealAnywhere,value,v=>S.RevealAnywhere=v); }
+    public bool SeekPreviews { get => S.SeekPreviews; set => Put(S.SeekPreviews,value,v=>S.SeekPreviews=v); }
+    public bool PinMiniPlayer { get => S.PinMiniPlayer; set => Put(S.PinMiniPlayer,value,v=>S.PinMiniPlayer=v); }
+    public bool EpisodeNotice { get => S.EpisodeNotice; set => Put(S.EpisodeNotice,value,v=>S.EpisodeNotice=v); }
     public int SeekSeconds { get => S.SeekSeconds; set => Put(S.SeekSeconds,Math.Clamp(value,1,60),v=>S.SeekSeconds=v); }
 
     public double AutoHideSeconds
@@ -436,7 +439,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private async Task ClearHistoryAsync()
     {
         bool ok = await _dialogs.ConfirmAsync("Clear playback history?",
-            "VANTA will forget what you watched and where you stopped. Your video files are never deleted. Favourites and playlists are kept.", "Clear history");
+            "Aven will forget what you watched and where you stopped. Your video files are never deleted. Favourites and playlists are kept.", "Clear history");
         if (!ok) return;
         await Task.Run(() => _library.ClearHistory());
         _dialogs.ShowToast("Playback history cleared");

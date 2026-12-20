@@ -19,6 +19,9 @@ public sealed class AppSettings
     // ---- Hold to speed ----
     public bool HoldToSpeedEnabled { get; set; } = true;
     public bool RevealAnywhere { get; set; }
+    public bool SeekPreviews { get; set; } = true;
+    public bool PinMiniPlayer { get; set; } = true;
+    public bool EpisodeNotice { get; set; } = true;
     public int SeekSeconds { get; set; } = 5;
     public double HoldSpeed { get; set; } = 2.0;
     public int HoldThresholdMs { get; set; } = 220;

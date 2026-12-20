@@ -113,7 +113,7 @@ function Invoke-Native {
 
 $failed = $false
 try {
-    Add-Summary "## VANTA Player $version - Windows build"
+    Add-Summary "## Aven $version - Windows build"
 
     # ---- environment
     [void](Invoke-Native 'Environment' 'environment' { dotnet --info })
@@ -246,7 +246,7 @@ try {
     $portable = Join-Path $stage 'VANTA-Portable'
     Copy-Item -LiteralPath $publish -Destination $portable -Recurse
     $portableReadme = @"
-VANTA Player $version - portable edition
+Aven $version - portable edition
 =======================================
 1. Extract this whole folder anywhere (for example your Desktop).
 2. Double-click VantaPlayer.exe.
@@ -280,6 +280,14 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
     if ($inCI) {
         # Run only on the disposable Windows runner, never over an existing user install.
         $check = Join-Path $stage 'installed'
+        if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
+            $previous = Join-Path $stage 'v3-setup.exe'
+            Invoke-WebRequest 'https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Windows-x64-Setup.exe' -OutFile $previous
+            if ((Get-FileHash $previous).Hash -ne 'D5264EF9A3BC679632D3B64390937A33E240731CD05D5648A036573D22860800') { throw 'Unexpected previous setup digest' }
+            $old = Start-Process $previous -ArgumentList "/VERYSILENT /CURRENTUSER /NOICONS /NORESTART /TASKS=`"`" /DIR=`"$check`"" -Wait -PassThru
+            if ($old.ExitCode -or !(Test-Path (Join-Path $check 'VantaPlayer.exe'))) {throw 'V3 installation failed'}
+            Write-Host 'Verified RC2 baseline installed'
+        }
         $setup = Start-Process $setupExe -ArgumentList "/VERYSILENT /CURRENTUSER /NOICONS /NORESTART /TASKS=`"`" /DIR=`"$check`"" -PassThru -Wait
         if ($setup.ExitCode) { throw "Installer failed with $($setup.ExitCode)" }
         $extracted = Join-Path $stage 'extracted'

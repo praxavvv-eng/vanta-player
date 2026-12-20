@@ -1,12 +1,12 @@
 ; VANTA Player - Inno Setup script. Built by scripts/build-windows.ps1 (ISCC.exe).
 #ifndef AppVersion
-  #define AppVersion "1.0.0"
+  #define AppVersion "4.0.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish"
 #endif
 
-#define AppName "VANTA Player"
+#define AppName "Aven"
 #define AppExe  "VantaPlayer.exe"
 
 [Setup]
@@ -18,7 +18,7 @@ DefaultDirName={autopf}\VANTA Player
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputBaseFilename=VANTA-Setup
-SetupIconFile=..\assets\vanta.ico
+SetupIconFile=..\assets\aven.ico
 UninstallDisplayIcon={app}\{#AppExe}
 UninstallDisplayName={#AppName}
 Compression=lzma2/fast
@@ -39,11 +39,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "fileassoc"; Description: "Offer VANTA Player for video files (use Windows ""Default apps"" to make it the default)"; GroupDescription: "File types:"; Flags: unchecked
-Name: "audioassoc"; Description: "Offer VANTA Player for audio files (MP3, FLAC, WAV and more)"; GroupDescription: "File types:"; Flags: unchecked
+Name: "fileassoc"; Description: "Offer Aven for video files (use Windows ""Default apps"" to make it the default)"; GroupDescription: "File types:"; Flags: unchecked
+Name: "audioassoc"; Description: "Offer Aven for audio files (MP3, FLAC, WAV and more)"; GroupDescription: "File types:"; Flags: unchecked
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
+
+[InstallDelete]
+Type: files; Name: "{autoprograms}\VANTA Player.lnk"; Check: IsUpgrade
+Type: files; Name: "{autodesktop}\VANTA Player.lnk"; Check: IsUpgrade; Tasks: desktopicon
 
 [Icons]
 Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
@@ -94,3 +98,9 @@ Root: HKA; Subkey: "Software\Classes\.wav\OpenWithProgids"; ValueType: string; V
 Filename: "{app}\{#AppExe}"; Description: "Start {#AppName}"; Flags: nowait postinstall skipifsilent
 
 ; Your library, history and settings live in %LOCALAPPDATA%\VantaPlayer and are intentionally NOT removed on uninstall.
+
+[Code]
+function IsUpgrade: Boolean;
+begin
+  Result := FileExists(ExpandConstant('{app}\VantaPlayer.exe'));
+end;

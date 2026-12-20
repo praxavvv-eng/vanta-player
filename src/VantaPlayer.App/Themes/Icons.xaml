@@ -41,7 +41,7 @@
     <Geometry x:Key="Icon.Playlist">M4 6 H16 M4 11 H16 M4 16 H11 M17 14 V20 M14 17 H20</Geometry>
     <Geometry x:Key="Icon.More">M5 12 H5.01 M12 12 H12.01 M19 12 H19.01</Geometry>
     <Geometry x:Key="Icon.FastForward">M4 6 L12 12 L4 18 Z M13 6 L21 12 L13 18 Z</Geometry>
-    <Geometry x:Key="Icon.Logo">M3 4 H8 L12 15 L16 4 H21 L14 20 H10 Z</Geometry>
+    <Geometry x:Key="Icon.Logo">M1 21 L10 3 H15 L6 21 Z M10 21 L13 15 H16 L14.5 12 L17 7 L24 21 Z</Geometry>
     <Geometry x:Key="Icon.Edit">M4 20 H8 L19 9 L15 5 L4 16 Z</Geometry>
     <Geometry x:Key="Icon.FrameStep">M5 5 V19 M9 5 L19 12 L9 19 Z</Geometry>
     <Geometry x:Key="Icon.PlayCircle">M12 3 A9 9 0 1 1 12 21 A9 9 0 1 1 12 3 Z M10 8.5 L16 12 L10 15.5 Z</Geometry>

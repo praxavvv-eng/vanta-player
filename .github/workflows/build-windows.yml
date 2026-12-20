@@ -1,4 +1,4 @@
-name: Build VANTA Player (Windows)
+name: Build Aven (Windows)
 
 # Runs when you click "Run workflow" on the Actions tab, and after every change you commit to the main branch.
 on:
@@ -160,10 +160,10 @@ jobs:
           $options = @()
           if ($env:GITHUB_REF_NAME -match '-') { $options += '--prerelease' }
           $version = $env:GITHUB_REF_NAME.TrimStart('v')
-          $prefix = "VANTA-$version-Windows-x64"
+          $prefix = "Aven-$version-Windows-x64"
           Rename-Item VANTA-Setup.exe "$prefix-Setup.exe"
           Rename-Item VANTA-Portable.zip "$prefix-Portable.zip"
-          Rename-Item VANTA-Project.zip "VANTA-$version-Source.zip"
-          $files = @("$prefix-Setup.exe","$prefix-Portable.zip","VANTA-$version-Source.zip")
+          Rename-Item VANTA-Project.zip "Aven-$version-Source.zip"
+          $files = @("$prefix-Setup.exe","$prefix-Portable.zip","Aven-$version-Source.zip")
           Get-FileHash $files | ForEach-Object { "$($_.Hash)  $(Split-Path $_.Path -Leaf)" } | Set-Content SHA256SUMS.txt -Encoding ascii
-          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag @options --title "VANTA Player $version — Immersive Edition" --notes-file docs/RELEASE.md @files SHA256SUMS.txt
+          gh release create "$env:GITHUB_REF_NAME" --repo "$env:GITHUB_REPOSITORY" --verify-tag @options --title "Aven $version — Windows x64" --notes-file docs/RELEASE.md @files SHA256SUMS.txt

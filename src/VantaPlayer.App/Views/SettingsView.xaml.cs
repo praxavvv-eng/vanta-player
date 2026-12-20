@@ -23,9 +23,11 @@ public partial class SettingsView : UserControl
         };
         Loaded += (_, _) =>
         {
+            if (_vm != null) { _vm.PropertyChanged -= OnVmChanged; _vm.PropertyChanged += OnVmChanged; }
             Motion.EnterScreen(this);
             _vm?.OnShown();
         };
+        Unloaded += (_, _) => { if (_vm != null) _vm.PropertyChanged -= OnVmChanged; };
         PreviewKeyDown += OnPreviewKeyDown;
     }
 
@@ -42,7 +44,9 @@ public partial class SettingsView : UserControl
             "Application" => SecApplication,
             _ => null
         };
-        if (section != null) Motion.Show(section, 200, 8);
+        CategoryScroll.ScrollToTop();
+        if (_vm.IsCapturingShortcut) _vm.CompleteCapture(null, true);
+        if (section != null) Motion.Show(section, 125, 3);
     }
 
     /// <summary>While a shortcut row is waiting for a key, the next key press is recorded instead of acted on.</summary>

@@ -98,7 +98,33 @@
 
                 <!-- ===== Auto-hiding controls ===== -->
                 <TextBlock x:Name="Jump" Text="{Binding SeekFeedback}" Visibility="Collapsed" IsHitTestVisible="False" HorizontalAlignment="Center" VerticalAlignment="Top" Margin="0,58,0,0" FontSize="19" FontWeight="SemiBold" Foreground="White"><TextBlock.Effect><DropShadowEffect ShadowDepth="1" BlurRadius="4"/></TextBlock.Effect></TextBlock>
+                <Canvas IsHitTestVisible="False" Panel.ZIndex="6">
+                    <Border x:Name="PreviewCard" Background="#F518191D" Padding="5" CornerRadius="8" Visibility="Collapsed" Width="186">
+                        <StackPanel>
+                            <Image x:Name="PreviewFrame" Stretch="Uniform" MaxHeight="99"/>
+                            <TextBlock x:Name="PreviewTime" HorizontalAlignment="Center" Margin="0,3" FontSize="12" Foreground="White"/>
+                        </StackPanel>
+                    </Border>
+                </Canvas>
                 <Grid x:Name="ControlsLayer">
+                    <Grid x:Name="MiniControls" Visibility="Collapsed">
+                        <Border VerticalAlignment="Top" Height="39" Background="{StaticResource ScrimTopBrush}" MouseLeftButtonDown="DragMini">
+                            <DockPanel Margin="12,0,6,0">
+                                <Button DockPanel.Dock="Right" Content="Restore" Click="MiniClick" Style="{StaticResource GhostButton}" Padding="9,4" ToolTip="Restore window (Esc)"/>
+                                <TextBlock VerticalAlignment="Center" Text="{Binding Title}" TextTrimming="CharacterEllipsis" FontWeight="SemiBold"/>
+                            </DockPanel>
+                        </Border>
+                        <Grid VerticalAlignment="Bottom" Height="48" Background="{StaticResource ScrimBottomBrush}">
+                            <DockPanel Margin="8,0">
+                                <Button Style="{StaticResource IconButton}" Width="38" Height="36" Command="{Binding TogglePlayCommand}" ToolTip="Play or pause">
+                                    <c:VIcon Data="{Binding PlayPauseIcon, Converter={StaticResource IconKey}}" IsFilled="True" Width="16" Height="16"/>
+                                </Button>
+                                <TextBlock DockPanel.Dock="Right" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="10,0"/>
+                                <ProgressBar Height="2" VerticalAlignment="Center" Minimum="0" Maximum="{Binding DurationMs}" Value="{Binding PositionMs, Mode=OneWay}" Foreground="White"/>
+                            </DockPanel>
+                        </Grid>
+                    </Grid>
+                    <Grid x:Name="StandardControls">
 
                     <!-- Top bar -->
                     <Border x:Name="TopBar" VerticalAlignment="Top" Height="54" Visibility="{Binding IsFullscreen, Converter={StaticResource InvBoolToVis}}" Background="{StaticResource ScrimTopBrush}">
@@ -353,6 +379,7 @@
                         <Border x:Name="MoreFlyout" Style="{StaticResource GlassFlyout}" Width="280">
                             <ScrollViewer MaxHeight="430" VerticalScrollBarVisibility="Auto">
                             <StackPanel>
+                                <Button Style="{StaticResource FlyoutItem}" Content="Mini-player" Click="MiniClick" Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Playback speed" Command="{Binding OpenFlyoutCommand}" CommandParameter="Speed"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Picture and zoom" Command="{Binding OpenFlyoutCommand}" CommandParameter="Display" Visibility="{Binding IsVideo, Converter={StaticResource BoolToVis}}"/>
                                 <Button Style="{StaticResource FlyoutItem}" Content="Previous" Command="{Binding PreviousCommand}" Visibility="{Binding HasPrevious, Converter={StaticResource BoolToVis}}"/>
@@ -402,8 +429,8 @@
                                         <c:VIcon Data="{StaticResource Icon.Prev}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                            Command="{Binding SeekBackCommand}" AutomationProperties.Name="Back 10 seconds" ToolTip="Back 10 seconds">
-                                        <c:VIcon Data="{StaticResource Icon.Back10}" Label="10" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
+                                            Command="{Binding SeekBackCommand}" AutomationProperties.Name="{Binding BackHint}" ToolTip="{Binding BackHint}">
+                                        <c:VIcon Data="{StaticResource Icon.Back10}" Label="{Binding SeekStep}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="40" Height="40"
                                             Margin="2,0" Command="{Binding TogglePlayCommand}" AutomationProperties.Name="Play / Pause (Space)" ToolTip="Play / Pause (Space)">
@@ -411,8 +438,8 @@
                                                  Width="{Binding PlayIconSize}" Height="{Binding PlayIconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
-                                            Command="{Binding SeekForwardCommand}" AutomationProperties.Name="Forward 10 seconds" ToolTip="Forward 10 seconds">
-                                        <c:VIcon Data="{StaticResource Icon.Forward10}" Label="10" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
+                                            Command="{Binding SeekForwardCommand}" AutomationProperties.Name="{Binding ForwardHint}" ToolTip="{Binding ForwardHint}">
+                                        <c:VIcon Data="{StaticResource Icon.Forward10}" Label="{Binding SeekStep}" Width="{Binding IconSize}" Height="{Binding IconSize}"/>
                                     </Button>
                                     <Button Style="{StaticResource IconButton}" Width="{Binding ButtonSize}" Height="{Binding ButtonSize}"
                                             Visibility="{Binding HasNext, Converter={StaticResource BoolToVis}}" Command="{Binding NextCommand}" AutomationProperties.Name="Next video (N)" ToolTip="Next video (N)">
@@ -471,6 +498,7 @@
                                     </Button>
                                 </StackPanel>
                             </Grid>
+                    </Grid>
                     </Grid>
                 </Grid>
             </Grid>

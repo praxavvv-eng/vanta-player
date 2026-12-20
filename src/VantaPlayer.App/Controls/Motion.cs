@@ -34,7 +34,9 @@ public static class Motion
         States.GetOrCreateValue(e).Generation++;
         bool reversing = e.Visibility == Visibility.Visible && e.HasAnimatedProperties;
         double from = reversing ? e.Opacity : 0;
-        e.Visibility = Visibility.Visible;
+        // Preserve a category's binding. The view model owns section visibility.
+        if (!System.Windows.Data.BindingOperations.IsDataBound(e, UIElement.VisibilityProperty))
+            e.SetCurrentValue(UIElement.VisibilityProperty, Visibility.Visible);
         e.BeginAnimation(UIElement.OpacityProperty, null);
         var t = EnsureTranslate(e);
         if (reversing) slide = t.Y;
@@ -46,7 +48,7 @@ public static class Motion
             t.Y = 0;
             return;
         }
-        e.Opacity = 0;
+        e.Opacity = 1;
         t.Y = Level == AnimationLevel.Reduced ? 0 : slide;
         var ease = new CubicEase { EasingMode = EasingMode.EaseOut };
         e.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(from, 1, D(ms)) { EasingFunction = ease });
@@ -92,5 +94,5 @@ public static class Motion
     }
 
     /// <summary>Entrance animation for a freshly loaded screen.</summary>
-    public static void EnterScreen(FrameworkElement e) => Show(e, 260, 10);
+    public static void EnterScreen(FrameworkElement e) => Show(e, 155, 5);
 }

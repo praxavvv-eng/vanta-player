@@ -7,8 +7,8 @@ public static class EpisodeParser
 {
     private static readonly Regex[] Patterns =
     {
-        new(@"[Ss](\d{1,2})[ ._-]*[Ee](\d{1,4})", RegexOptions.Compiled),                  // S01E02
-        new(@"\b(\d{1,2})x(\d{2,3})\b", RegexOptions.Compiled | RegexOptions.IgnoreCase),  // 1x02
+        new(@"(?i)S(?:eason)?[ ._-]*(\d{1,2})[ ._-]*E(?:pisode|p)?[ ._-]*(\d{1,4})", RegexOptions.Compiled),                  // S01E02
+        new(@"(?<![a-z0-9])(\d{1,2})x(\d{1,3})(?!\d)", RegexOptions.Compiled | RegexOptions.IgnoreCase),  // 1x02
         new(@"(?:^|[^A-Za-z0-9])(?:EP|E|Episode)[ ._-]*(\d{1,4})(?![0-9])", RegexOptions.Compiled | RegexOptions.IgnoreCase), // E02, EP02
         new(@"[ _.\]\)]-[ _.]*(\d{1,4})(?:v\d)?(?:[ _.\[\(]|$)", RegexOptions.Compiled),   // "Show - 05 [1080p]"
     };

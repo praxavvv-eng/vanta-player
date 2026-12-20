@@ -135,9 +135,9 @@ public static class TimeFormat
 public static class FriendlyErrors
 {
     public const string NotFound = "This video can't be found. It may have been moved, renamed or deleted.";
-    public const string NoAccess = "VANTA doesn't have permission to open this file.";
+    public const string NoAccess = "Aven doesn't have permission to open this file.";
     public const string CantPlay = "This video couldn't be played. The file may be damaged, protected, or use a format that isn't supported.";
-    public const string EngineMissing = "The playback engine couldn't start. Please reinstall VANTA Player.";
+    public const string EngineMissing = "The playback engine couldn't start. Please reinstall Aven.";
 
     public static string ForOpen(string path, Exception? ex = null)
     {

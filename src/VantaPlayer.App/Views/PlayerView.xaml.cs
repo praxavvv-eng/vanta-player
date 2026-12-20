@@ -90,7 +90,11 @@ public partial class PlayerView : UserControl
         {
             double x = Timeline.RailX(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth);
             if (_scrubbing) PreviewAt(x);
-            else if (_vm != null) SeekSlider.ToolTip = TimeFormat.Format(Timeline.At(x, SeekSlider.ActualWidth, _vm.DurationMs));
+            ShowPreview(x);
+        };
+        SeekSlider.MouseLeave += (_, _) =>
+        {
+            if (!_scrubbing) HidePreview();
         };
         SeekSlider.AddHandler(UIElement.PreviewMouseLeftButtonUpEvent, new MouseButtonEventHandler((_, e) =>
         {
@@ -98,6 +102,7 @@ public partial class PlayerView : UserControl
             if (!_scrubbing || _vm == null) return;
             var ms = _vm.Timeline.Finish(Timeline.RailX(e.GetPosition(SeekSlider).X, SeekSlider.ActualWidth), SeekSlider.ActualWidth);
             _scrubbing = _vm.IsScrubbing = false;
+            HidePreview();
             SeekSlider.ReleaseMouseCapture();
             if (ms.HasValue) _vm.SeekTo(ms.Value);
             Ping();
@@ -177,10 +182,61 @@ public partial class PlayerView : UserControl
         Video.MediaPlayer = attach ? _vm?.Engine.MediaPlayer : null;
     }
 
+    private (Window Window, Rect Bounds, WindowState State, bool Pinned, double MinW, double MinH)? _mini;
+    private void MiniClick(object sender, RoutedEventArgs e) => ToggleMini();
+    private void DragMini(object sender, MouseButtonEventArgs e)
+    {
+        if (_mini is { } mini && Mouse.LeftButton == MouseButtonState.Pressed) mini.Window.DragMove();
+    }
+
+    internal void ToggleMini()
+    {
+        if (_mini != null) { RestoreMini(); return; }
+        if (_vm == null || _vm.IsAudioOnly || Application.Current.MainWindow is not Window w) return;
+        _vm.CloseFlyout();
+        if (_window.IsFullscreen) _window.SetFullscreen(false);
+        EndPress(false);
+        CancelScrub();
+        HidePreview();
+        _mini = (w, w.WindowState == WindowState.Normal ? new Rect(w.Left,w.Top,w.Width,w.Height) : w.RestoreBounds,
+                 w.WindowState,w.Topmost,w.MinWidth,w.MinHeight);
+        w.WindowState = WindowState.Normal;
+        w.MinWidth = 320;
+        w.MinHeight = 180;
+        w.Width = 448;
+        w.Height = 252;
+        w.Topmost = _settings.Current.PinMiniPlayer;
+        StandardControls.Visibility = Visibility.Collapsed;
+        MiniControls.Visibility = Visibility.Visible;
+        Motion.FadeTo(MiniControls, 1, 125);
+        ShowControls();
+        Overlay.Focus();
+    }
+
+    private void RestoreMini()
+    {
+        if (_mini is not { } m) return;
+        _mini = null;
+        var w = m.Window;
+        w.Topmost = m.Pinned;
+        w.MinWidth = m.MinW;
+        w.MinHeight = m.MinH;
+        w.Left = m.Bounds.Left;
+        w.Top = m.Bounds.Top;
+        w.Width = m.Bounds.Width;
+        w.Height = m.Bounds.Height;
+        if (!_window.IsFullscreen) w.WindowState = m.State;
+        MiniControls.Visibility = Visibility.Collapsed;
+        StandardControls.Visibility = Visibility.Visible;
+        ShowControls();
+    }
+
     private void OnUnloaded(object sender, RoutedEventArgs e)
     {
         CancelScrub();
         EndPress(false);
+        HidePreview(true);
+        RestoreMini();
         _attached = false;
         if (_vm != null) _vm.CaptionSurface -= AttachCaptionSurface;
         _flashTimer.Stop();
@@ -247,6 +303,11 @@ public partial class PlayerView : UserControl
         switch (e.PropertyName)
         {
             case nameof(PlayerViewModel.CurrentPath):
+                RestoreMini();
+                HidePreview(true);
+                goto case nameof(PlayerViewModel.IsFullscreen);
+            case nameof(PlayerViewModel.ActiveFlyout) when _mini != null && _vm?.ActiveFlyout.Length > 0:
+                RestoreMini(); UpdateFlyouts(false); break;
             case nameof(PlayerViewModel.IsFullscreen):
                 CancelScrub();
                 EndPress(false);
@@ -292,6 +353,27 @@ public partial class PlayerView : UserControl
         double max = Math.Max(1, _vm.DurationMs);
         if (Math.Abs(SeekSlider.Maximum - max) > 0.5) SeekSlider.Maximum = max;
         if (!_scrubbing) SeekSlider.Value = Math.Min(max, _vm.PositionMs);
+    }
+
+    private readonly FramePreview _frames = new();
+    private void HidePreview(bool clear = false)
+    {
+        _frames.Cancel(clear);
+        PreviewFrame.Source = null;
+        PreviewCard.Visibility = Visibility.Collapsed;
+    }
+
+    internal void ShowPreview(double x)
+    {
+        if (_vm?.CurrentPath is not string path || !_vm.CanSeek) return;
+        long time = Timeline.At(x, SeekSlider.ActualWidth, _vm.DurationMs);
+        PreviewTime.Text = TimeFormat.Format(time);
+        Point pt = SeekSlider.TranslatePoint(new Point(x, 0), Overlay);
+        Canvas.SetLeft(PreviewCard, Math.Clamp(pt.X - 93, 0, Math.Max(0, Overlay.ActualWidth - 186)));
+        Canvas.SetTop(PreviewCard, Math.Max(0, pt.Y - 140));
+        PreviewCard.Visibility = Visibility.Visible;
+        if (_settings.Current.SeekPreviews && !_vm.IsAudioOnly)
+            _ = _frames.Request(path, time, frame => PreviewFrame.Source = frame);
     }
 
     private void PreviewAt(double x)
@@ -386,6 +468,7 @@ public partial class PlayerView : UserControl
     {
         if (!_controlsVisible) return;
         if (ControlsLayer.IsKeyboardFocusWithin) Overlay.Focus();
+        HidePreview();
         _controlsVisible = false;
         ControlsLayer.IsHitTestVisible = false;
         Motion.FadeTo(ControlsLayer, 0, 170);
@@ -430,7 +513,7 @@ public partial class PlayerView : UserControl
         {
             _clickTimer.Stop();
             _ignoreUp = true;
-            _window.ToggleFullscreen();
+            if (_mini != null) RestoreMini(); else _window.ToggleFullscreen();
             return;
         }
 
@@ -498,6 +581,8 @@ public partial class PlayerView : UserControl
 
     private void Overlay_PreviewKeyDown(object sender, KeyEventArgs e)
     {
+        if (_mini != null && e.Key is Key.Escape or Key.F)
+        { RestoreMini(); e.Handled = true; return; }
         if (e.Key == Key.Tab) { _tabNavigation = true; ShowControls(Intent.Navigate); return; }
         if (e.Key == Key.Escape && _vm?.ActiveFlyout.Length > 0)
         { _vm.CloseFlyout(); Overlay.Focus(); e.Handled = true; return; }

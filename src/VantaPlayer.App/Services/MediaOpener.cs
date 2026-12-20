@@ -19,6 +19,7 @@ public sealed class MediaOpener : ObservableObject
     private readonly DialogService _dialogs;
     private readonly Navigator _nav;
     private CancellationTokenSource? _scanCts;
+    private int _request;
     private bool _isScanning;
     private int _scanCount;
 
@@ -54,6 +55,7 @@ public sealed class MediaOpener : ObservableObject
     {
         try
         {
+            int request = ++_request;
             var dirs = paths.Where(Directory.Exists).ToList();
             if (dirs.Count > 0)
             {
@@ -81,11 +83,13 @@ public sealed class MediaOpener : ObservableObject
                 // Next / Previous move through files of the same kind: tracks for a song, episodes for a video.
                 var siblings = await Task.Run(() => FolderScanner.ListSiblings(media[0]));
                 int idx = siblings.FindIndex(s => string.Equals(s, media[0], StringComparison.OrdinalIgnoreCase));
-                PlayQueue(siblings, Math.Max(0, idx));
+                if (request != _request) return;
+                if (idx < 0) PlayQueue(media, 0, subs);
+                else PlayQueue(siblings, idx, subs);
             }
             else
             {
-                PlayQueue(EpisodeParser.Sort(media), 0);
+                PlayQueue(EpisodeParser.Sort(media), 0, subs);
             }
         }
         catch (Exception ex)
@@ -98,6 +102,7 @@ public sealed class MediaOpener : ObservableObject
     public async Task OpenFolderAsync(string folder)
     {
         if (IsScanning) return;
+        int request = ++_request;
         _settings.Current.LastFolder = folder;
         _settings.NotifyChanged();
 
@@ -119,7 +124,7 @@ public sealed class MediaOpener : ObservableObject
 
             await Task.Run(() => _library.AddRange(files));
             int start = await Task.Run(() => ChooseStartIndex(files));
-            PlayQueue(files, start);
+            if (request == _request) PlayQueue(files, start);
         }
         catch (OperationCanceledException)
         {
@@ -170,9 +175,10 @@ public sealed class MediaOpener : ObservableObject
         await OpenPathsAsync(new[] { item.Path });
     }
 
-    public void PlayQueue(IReadOnlyList<string> paths, int index)
+    public void PlayQueue(IReadOnlyList<string> paths, int index, IReadOnlyList<string>? subs = null)
     {
-        _player.OpenQueueAndStart(paths, index);
+        ++_request;
+        _player.OpenQueueAndStart(paths, index, subs);
         _nav.GoTo(Screen.Player);
     }
 
