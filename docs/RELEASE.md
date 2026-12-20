@@ -1,18 +1,18 @@
-## Windows x64 preview
+## Aven 4 for Windows x64
 
-RC2 refreshes the VLC text renderer when changing size and fits the initial window to smaller desktops.
+Aven is the working name for the next version of VANTA Player. This unsigned personal-use preview includes .NET and VLC.
 
-Download **Setup.exe** for a normal installation. Close the previous player, run Setup and open a local file. For portable playback extract the entire Portable archive. Both builds are unsigned and include .NET and VLC. Checksums are provided separately.
+### Upgrade from 3.0
 
-### Immersive playback
+Close VANTA Player. Download the file ending in **Setup.exe**, run it and keep the previous installation location and user scope. No uninstall is needed. The app still uses VantaPlayer.exe and the existing local database. For a portable copy, extract the entire portable ZIP to a fresh folder. Keep the libvlc directory with the executable.
 
-- Fullscreen uses a single thin edge row. Move near the bottom or press Tab to reveal it.
-- Arrow keys accumulate a short time indicator while leaving hidden controls alone. Set the interval and pointer preference in Playback.
-- The timeline uses thumb-aware input and checks VLC time after a seek.
-- Subtitle size, reset and delay are available during playback. Size changes briefly reload seekable media.
+### Changes
 
-### Evaluation scope
+- Settings shows one category at a time, even during fast navigation.
+- Hover for timeline frames, adjust the shared seek interval and switch to a mini-player from More.
+- Drop a video together with subtitles. Adjust text size, position, outline and delay in the player.
+- Return to recent media from Home. Progress writes are ordered and more season and episode names are recognized.
 
-Tested with generated local media on Windows 11 x64 and a GitHub-hosted Windows runner. Windows 10, touchpad behavior, multi-monitor scaling and extended playback remain unverified. Styled and image subtitles may ignore sizing. Some devices may take several seconds to initialize the bundled plugins on first launch.
+### Limits
 
-This is a release candidate. Previous previews remain available in Releases. The existing personal-use license applies.
+Windows 11 x64 and hosted Windows checks use short local clips. Windows 10, long 4K playback, mixed DPI, physical touchpads and specific hardware decoders need additional testing. Text styling briefly reloads video and some subtitle formats ignore it. Hover images are approximate and fall back to timestamps. Mini-player uses the same video surface. This is a release candidate under the existing personal-use license.

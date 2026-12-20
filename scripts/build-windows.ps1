@@ -43,7 +43,7 @@ $tests   = Join-Path $root 'tests/VantaPlayer.Tests/VantaPlayer.Tests.csproj'
 if (Test-Path -LiteralPath $art) { Remove-Item -LiteralPath $art -Recurse -Force }
 New-Item -ItemType Directory -Path $logs, $publish, $stage -Force | Out-Null
 
-$version = '1.0.0'
+$version = '4.0.0'
 $props = Get-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Raw
 if ($props -match '<Version>([^<]+)</Version>') { $version = $Matches[1] }
 

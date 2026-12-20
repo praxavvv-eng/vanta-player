@@ -14,6 +14,7 @@ public partial class HomeView : UserControl
         CollectionView.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
         Landing.Visibility = open ? Visibility.Collapsed : Visibility.Visible;
         if (open && DataContext is HomeViewModel vm) _ = vm.RefreshAsync();
+        if (!open && DataContext is HomeViewModel home) _ = home.RefreshLastAsync();
         LibraryButton.Content = open ? "Back to Home" : "Library";
     }
 
@@ -23,7 +24,7 @@ public partial class HomeView : UserControl
         Loaded += (_, _) =>
         {
             Motion.EnterScreen(this);
-            if (CollectionView.IsVisible && DataContext is HomeViewModel vm) _ = vm.RefreshAsync();
+            if (DataContext is HomeViewModel vm) _ = CollectionView.IsVisible ? vm.RefreshAsync() : vm.RefreshLastAsync();
         };
     }
 

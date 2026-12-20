@@ -157,12 +157,33 @@ public partial class App {
  KeyPress(System.Windows.Input.Key.Left);await Task.Delay(800);
  Require(p.Engine.TimeMs<jumped-2500 && Opacity()==0,"Backward shortcut");
  Note($"back {p.Engine.TimeMs} opacity {((FrameworkElement)view.FindName("ControlsLayer")).Opacity}");
- p.BeginHold();await Task.Delay(430);
+ var center = layer.PointToScreen(new Point(layer.ActualWidth/2,layer.ActualHeight/2));
+ Require(Mine(WindowFromPoint(((long)(int)center.Y<<32)|(uint)(int)center.X)),"Picture obscured");
+ SetCursorPos((int)center.X,(int)center.Y);
+ await Task.Delay(100);
+ mouse_event(2,0,0,0,UIntPtr.Zero);
+ try {
+ await Task.Delay(570);
  Require(p.Engine.Rate==2 && Opacity()==0,"Hold");
  Capture(layer,"Hold");
  Note($"hold {p.Engine.Rate} controls {((FrameworkElement)view.FindName("ControlsLayer")).Opacity}");
- p.EndHold();await Task.Delay(350);Note($"restored {p.Engine.Rate}");
+ } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
+ await Task.Delay(350);Note($"restored {p.Engine.Rate}");
  Require(p.Engine.Rate==1.25f,"Restore");
+ p.ToggleFullscreenCommand.Execute(null);
+ await Task.Delay(500);
+ var clip=Path.GetFullPath("tests/Media/Orbit.mp4");
+ var second=Path.GetFullPath("artifacts/Orbit S01E02.mp4");
+ File.Copy(clip,second,true);
+ p.OpenQueueAndStart(new[]{clip,second},0);
+ await p.NextAsync();
+ for(int n=0;n<60 && (!p.IsPlaying || p.Engine.CurrentPath!=second);n++)await Task.Delay(100);
+ Require(p.CurrentPath==second && p.Engine.CurrentPath==second && p.IsPlaying,"Next episode");
+ await Task.Delay(350);
+ await p.PreviousAsync();
+ for(int n=0;n<60 && (!p.IsPlaying || p.Engine.CurrentPath!=clip);n++)await Task.Delay(100);
+ Require(p.CurrentPath==clip && p.Engine.CurrentPath==clip && p.IsPlaying,"Previous episode");
+ Note("Rapid switch and next/previous passed");
  Note("PASS");
  }catch(Exception ex){Note(ex.ToString());}finally{win.Close();}
  }

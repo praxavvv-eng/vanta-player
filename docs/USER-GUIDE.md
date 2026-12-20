@@ -1,4 +1,8 @@
-# VANTA Player - user guide
+# Aven 4 user guide
+
+Use the Home shortcut for a recent title. Under Playback, set the arrow and button interval, video previews, mini-player pinning and episode notice. Hover over a timeline for a timestamp and an approximate image. Use More → Mini-player to keep watching in a small window. Drag the top edge to move it. Restore or Escape returns to the original window.
+
+The Subtitles menu also adjusts text position and outline. Size, position and outline changes briefly reload seekable video. Use a plain SRT for the most predictable result.
 
 Select **Library** for history, Continue Watching, favorites and playlists. Select **Back to Home** to return.
 
@@ -62,12 +66,12 @@ The library list loads 120 entries at a time; press **Show more** to load the ne
 Library, history and settings are stored in `%LOCALAPPDATA%\VantaPlayer` (Settings -> Application -> Open data folder). Nothing is sent anywhere. Removing items or clearing history never deletes your video files.
 
 ## Known limitations
-* Rare or damaged files, encrypted/DRM content, and some HDR/AV1 files may not play or may stutter; VANTA shows a plain message instead of technical errors.
+* Rare or damaged files, encrypted/DRM content, and some HDR/AV1 files may not play or may stutter; Aven shows a plain message instead of technical errors.
 * "Previous frame" stepping is not supported by the playback engine (next frame is).
 * Glass panels are translucent rather than truly blurred: WPF cannot blur live video behind a panel without experimental Windows APIs, which this project avoids on purpose.
 * Press-and-hold works with a mouse and with touchpads that report a normal button press when you click and hold. A touchpad "tap-and-hold" or palm-style gesture that Windows does not report as a mouse press cannot be detected.
 * Rotation reloads the video at the current position.
 * Display rules: aspect-ratio and crop presets exist only in Fit mode and cancel each other; choosing another display mode clears them; zoom is unavailable while stretched.
-* If the library file is damaged, VANTA sets it aside as `vanta.db.corrupt-<time>` (never deletes it) and starts a fresh one. If it is merely locked, read-only or from a newer VANTA, VANTA runs without saving and tells you so; your file is left untouched.
+* If the library file is damaged, Aven sets it aside as `vanta.db.corrupt-<time>` (never deletes it) and starts a fresh one. If it is merely locked, read-only or from a newer VANTA, Aven runs without saving and tells you so; your file is left untouched.
 * Several windows can be opened (each starts its own player); there is no single-instance mode.
 * The installer is not code-signed, so Windows SmartScreen shows a warning the first time.

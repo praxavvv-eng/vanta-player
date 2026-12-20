@@ -208,6 +208,7 @@ public partial class PlayerView : UserControl
         w.Topmost = _settings.Current.PinMiniPlayer;
         StandardControls.Visibility = Visibility.Collapsed;
         MiniControls.Visibility = Visibility.Visible;
+        MiniControls.Opacity = 0;
         Motion.FadeTo(MiniControls, 1, 125);
         ShowControls();
         Overlay.Focus();
@@ -370,7 +371,7 @@ public partial class PlayerView : UserControl
         PreviewTime.Text = TimeFormat.Format(time);
         Point pt = SeekSlider.TranslatePoint(new Point(x, 0), Overlay);
         Canvas.SetLeft(PreviewCard, Math.Clamp(pt.X - 93, 0, Math.Max(0, Overlay.ActualWidth - 186)));
-        Canvas.SetTop(PreviewCard, Math.Max(0, pt.Y - 140));
+        Canvas.SetTop(PreviewCard, Math.Max(0, pt.Y - 174));
         PreviewCard.Visibility = Visibility.Visible;
         if (_settings.Current.SeekPreviews && !_vm.IsAudioOnly)
             _ = _frames.Request(path, time, frame => PreviewFrame.Source = frame);
@@ -387,6 +388,7 @@ public partial class PlayerView : UserControl
     private void CancelScrub()
     {
         if (!_scrubbing) return;
+        HidePreview();
         _scrubbing = false;
         if (_vm != null)
         {
@@ -401,7 +403,13 @@ public partial class PlayerView : UserControl
     private async void CaptionClick(object sender, RoutedEventArgs e)
     {
         if (_vm == null) return;
-        if (int.TryParse((sender as Button)?.Tag?.ToString(), out var delta))
+        string? option = (sender as Button)?.Tag?.ToString();
+        if (option is "up" or "down" or "outline")
+        {
+            try { await _vm.AdjustCaptionStyle(option); }
+            catch (Exception ex) { Log.Warn("Changing subtitle style", ex); _vm?.Toast("Could not reload subtitles"); }
+        }
+        else if (int.TryParse(option, out var delta))
         {
             try { await _vm.ResizeCaptions(delta); }
             catch (Exception ex) { Log.Warn("Resizing subtitles", ex); _vm?.Toast("Could not reload subtitles"); }
@@ -518,6 +526,7 @@ public partial class PlayerView : UserControl
         }
 
         _clickTimer.Stop();
+        if (_scrubbing || _vm.IsScrubbing) return;
         _pressing = true;
         _holdFired = false;
         _ignoreUp = false;

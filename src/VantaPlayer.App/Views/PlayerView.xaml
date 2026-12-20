@@ -120,7 +120,7 @@
                                     <c:VIcon Data="{Binding PlayPauseIcon, Converter={StaticResource IconKey}}" IsFilled="True" Width="16" Height="16"/>
                                 </Button>
                                 <TextBlock DockPanel.Dock="Right" Text="{Binding PositionText}" VerticalAlignment="Center" Margin="10,0"/>
-                                <ProgressBar Height="2" VerticalAlignment="Center" Minimum="0" Maximum="{Binding DurationMs}" Value="{Binding PositionMs, Mode=OneWay}" Foreground="White"/>
+                                <ProgressBar Height="2" VerticalAlignment="Bottom" Margin="0,0,0,5" Minimum="0" Maximum="{Binding DurationMs}" Value="{Binding PositionMs, Mode=OneWay}" Foreground="White"/>
                             </DockPanel>
                         </Grid>
                     </Grid>
@@ -186,6 +186,16 @@
                                     <TextBlock Text="{Binding CaptionSize}" Width="48" TextAlignment="Center" VerticalAlignment="Center"/>
                                     <Button Style="{StaticResource ChipButton}" Tag="25" Click="CaptionClick" Content="+" ToolTip="Larger subtitles"/>
                                     <Button Style="{StaticResource ChipButton}" Tag="0" Click="CaptionClick" Content="Reset"/>
+                                </StackPanel>
+                                <StackPanel Margin="8,3" Orientation="Horizontal">
+                                    <TextBlock Width="74" Text="Position" VerticalAlignment="Center"/>
+                                    <Button Tag="down" Click="CaptionClick" Content="↓" ToolTip="Lower subtitles" Style="{StaticResource ChipButton}"/>
+                                    <TextBlock Text="{Binding CaptionMargin}" Width="56" VerticalAlignment="Center" TextAlignment="Center"/>
+                                    <Button Tag="up" Click="CaptionClick" Content="↑" ToolTip="Raise subtitles" Style="{StaticResource ChipButton}"/>
+                                </StackPanel>
+                                <StackPanel Margin="8,3" Orientation="Horizontal">
+                                    <TextBlock Width="74" Text="Outline" VerticalAlignment="Center"/>
+                                    <Button Tag="outline" Click="CaptionClick" Content="{Binding CaptionOutline}" ToolTip="Cycle outline thickness" Style="{StaticResource ChipButton}"/>
                                 </StackPanel>
                                 <TextBlock Style="{StaticResource MutedText}" Margin="8,2" Text="Reloads video. Styled or image subtitles may keep their size." TextWrapping="Wrap"/>
                                 <Button Style="{StaticResource FlyoutItem}" Click="CaptionClick" Content="Subtitle appearance…"/>

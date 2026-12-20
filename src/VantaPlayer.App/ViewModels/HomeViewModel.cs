@@ -151,6 +151,25 @@ public sealed class HomeViewModel : ViewModelBase
 
     // ============================================================ loading
 
+    private MediaItem? _last;
+    public MediaItem? Last => _last;
+    public string LastAction => _last?.PositionMs >= 5000 && !_last.IsCompleted ? "Continue watching" : "Recently played";
+
+    public async Task RefreshLastAsync()
+    {
+        int ticket = ++_lastRequest;
+        try
+        {
+            var item = await Task.Run(() => _library.GetContinueWatching(1).FirstOrDefault() ?? _library.GetRecent(1).FirstOrDefault());
+            if (ticket != _lastRequest) return;
+            _last = item;
+            OnPropertyChanged(nameof(Last));
+            OnPropertyChanged(nameof(LastAction));
+        }
+        catch (Exception ex) { Log.Warn("Loading recent playback failed", ex); }
+    }
+    private int _lastRequest;
+
     public async Task RefreshAsync()
     {
         int token = ++_refreshToken;

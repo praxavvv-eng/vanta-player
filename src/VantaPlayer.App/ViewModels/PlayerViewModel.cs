@@ -38,7 +38,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private bool _firstPlayHandled;
     private bool _wasPlayingBeforeLeave;
     private bool _externalSubsLoaded;
-    private int _sampleRevision;
+    private bool _pauseAfterRebuild;
     private readonly DispatcherTimer _seekCheck = new() { Interval = TimeSpan.FromMilliseconds(65) };
     private readonly SeekBurst _burst = new();
     public Timeline Timeline { get; } = new();
@@ -88,7 +88,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
         _engine.StateChanged += s => RunOnUi(() => ApplyState(s));
         _engine.LengthChanged += l => RunOnUi(() => ApplyLength(l));
-        _engine.EndReached += () => RunOnUi(OnEnded);
+        _engine.EndReached += () =>
+        {
+            int epoch = _reloadEpoch;
+            RunOnUi(() => { if (epoch == _reloadEpoch && _engine.State != PlaybackState.Opening) OnEnded(); });
+        };
         _engine.ErrorOccurred += m => RunOnUi(() => ShowError(m));
         _engine.TracksMayHaveChanged += () => RunOnUi(() => { _trackTimer.Stop(); _trackTimer.Start(); });
         _engine.Buffering += pct => RunOnUi(() => IsBusy = Timeline.Pending == null && pct < 100f && State != PlaybackState.Paused && State != PlaybackState.Idle);
@@ -361,6 +365,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     /// <summary>Sets the list to play. The view starts playback when it is ready to show video.</summary>
     public void OpenQueue(IReadOnlyList<string> paths, int index)
     {
+        _pauseAfterRebuild = false;
         _queue.Set(paths, index);
         _pendingOpen = true;
         _wasPlayingBeforeLeave = false;
@@ -394,8 +399,9 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         {
             // Subtitle appearance changed in Settings: the native player is rebuilt, so reopen the current video where it was.
             _engine.Recreate(cfg);
-            if (HasMedia && CurrentPath != null)
+            if (!_pendingOpen && HasMedia && CurrentPath != null)
             {
+                _pauseAfterRebuild = !_wasPlayingBeforeLeave;
                 _forceStartMs = PositionMs;
                 _pendingOpen = true;
                 _wasPlayingBeforeLeave = false;
@@ -440,6 +446,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
         // Every older pending load becomes stale right now - before anything else can fail or await.
         int token = _loads.Begin();
+        var forced = _forceStartMs;
+        _forceStartMs = null;
 
         EndHold();
         SaveProgress(false);            // remember where the previous video stopped
@@ -494,11 +502,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         long start = forceFromStart || item == null
             ? 0
             : ResumePolicy.ResolveStart(item.PositionMs, item.DurationMs, s.ResumePlayback, s.CompletedThresholdPercent);
-        if (_forceStartMs.HasValue)
-        {
-            start = _forceStartMs.Value;
-            _forceStartMs = null;
-        }
+        if (forced.HasValue) start = forced.Value;
 
         DurationMs = item?.DurationMs ?? 0;
         PositionMs = start;
@@ -555,16 +559,16 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void OnEngineTime(long ms)
     {
-        _sampleRevision = Timeline.Revision;
+        int revision = Timeline.Revision;
         if (Interlocked.Exchange(ref _timeQueued, 1) != 0) return;
         UiDispatcher.BeginInvoke(() =>
         {
             Interlocked.Exchange(ref _timeQueued, 0);
             if (_disposed || IsScrubbing) return;
-            if (Timeline.Pending != null || _sampleRevision != Timeline.Revision || _engine.CurrentPath != CurrentPath) return;
+            if (Timeline.Pending != null || revision != Timeline.Revision || _engine.CurrentPath != CurrentPath) return;
             // Re-sample on the dispatcher instead of displaying a queued event payload.
             long time = _engine.TimeMs;
-            if (!Timeline.Confirm(_sampleRevision, time, Environment.TickCount64)) return;
+            if (!Timeline.Confirm(revision, time, Environment.TickCount64)) return;
             PositionMs = time;
             UpdateTimeTexts();
         }, DispatcherPriority.Background);
@@ -618,13 +622,14 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (!IsAudioOnly) ApplyDisplay();
         RefreshTracks();
         _prefTimer.Stop();
+        if (_pauseAfterRebuild) { _pauseAfterRebuild = false; _engine.Pause(); }
         _prefTimer.Start();   // tracks keep appearing for a moment; apply language preferences afterwards
         UpdateInfo();
     }
 
     private void OnEnded()
     {
-        if (_disposed || State != PlaybackState.Ended || _engine.CurrentPath != CurrentPath) return;
+        if (_disposed || _engine.CurrentPath != CurrentPath) return;
         PositionMs = DurationMs;
         EndHold();
         var path = CurrentPath;
@@ -696,7 +701,8 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     {
         if (State == PlaybackState.Ended || State == PlaybackState.Stopped)
         {
-            _ = LoadCurrentAsyncAt(ms);
+            _forceStartMs = Math.Clamp(ms, 0, Math.Max(0, DurationMs - 1));
+            _ = LoadCurrentAsync(true);
             return;
         }
         long max = DurationMs > 0 ? DurationMs : long.MaxValue;
@@ -709,12 +715,6 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _engine.TimeMs = ms;
         PositionMs = ms;
         UpdateTimeTexts();
-    }
-
-    private async Task LoadCurrentAsyncAt(long ms)
-    {
-        await LoadCurrentAsync(true);
-        if (ms > 1000) _engine.TimeMs = ms;
     }
 
     /// <summary>Shows the time under the cursor while the seek bar is being dragged.</summary>
@@ -810,10 +810,29 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private int _reloadEpoch;
     public string CaptionSize => Settings.SubtitleSizePercent + "%";
     public event Action<bool>? CaptionSurface;
-    public async Task ResizeCaptions(int delta)
+    public string CaptionMargin => $"{Settings.SubtitleBottomMargin} px";
+    public string CaptionOutline => new[] { "Off", "Thin", "Medium", "Thick" }[Math.Clamp(Settings.SubtitleOutlineThickness,0,3)];
+
+    public Task AdjustCaptionStyle(string option)
+    {
+        if (option == "outline")
+            Settings.SubtitleOutlineThickness = (Settings.SubtitleOutlineThickness + 1) % 4;
+        else
+            Settings.SubtitleBottomMargin = Math.Clamp(Settings.SubtitleBottomMargin + (option == "up" ? 10 : -10), -200, 400);
+        OnPropertyChanged(nameof(CaptionMargin));
+        OnPropertyChanged(nameof(CaptionOutline));
+        return ScheduleCaptionRefresh();
+    }
+
+    public Task ResizeCaptions(int delta)
     {
         Settings.SubtitleSizePercent = delta == 0 ? 100 : Math.Clamp(Settings.SubtitleSizePercent + delta, 50, 300);
         OnPropertyChanged(nameof(CaptionSize));
+        return ScheduleCaptionRefresh();
+    }
+
+    private async Task ScheduleCaptionRefresh()
+    {
         _settings.NotifyChanged();
         int media = _reloadEpoch;
         int ticket = ++_resizeRequest;
@@ -868,6 +887,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (!Current()) return;
         if (_engine.State != PlaybackState.Playing) { Toast("Subtitle reload could not be confirmed"); return; }
         if (paused) _engine.Pause();
+        if (!string.IsNullOrEmpty(Settings.AudioDeviceId)) _engine.SetAudioDevice(Settings.AudioDeviceId);
         _engine.Volume = Volume;
         _engine.Muted = IsMuted;
         _engine.SetRate(Speed);
@@ -927,6 +947,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         var s = _settings.Current;
 
         string pref = s.PreferredSubtitleLanguage;
+        if (_forCurrent.Length > 0) pref = "";
         if (pref == "Off")
         {
             SelectSubtitle(-1, false);
@@ -1213,7 +1234,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void OnScreenChanged(Screen screen)
     {
-        if (screen == Screen.Player) return;
+        if (screen == Screen.Player || !_viewAttached) return;
         _reloadEpoch++;
         _viewAttached = false;
         // Leaving the player (Home or Settings): stop any boost, remember where we are, pause.
@@ -1272,6 +1293,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _trackTimer.Stop();
         _prefTimer.Stop();
         _toastTimer.Stop();
+        _nav.Changed -= OnScreenChanged;
         _engine.TimeChanged -= OnEngineTime;
         _engine.Dispose();
     }

@@ -400,7 +400,7 @@ public sealed class SettingsViewModel : ViewModelBase
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v == null ? "1.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
+            return v == null ? "4.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
         }
     }
 

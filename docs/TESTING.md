@@ -1,3 +1,7 @@
+# Version 4
+
+Use a disposable hosted Windows runner. The smoke build drives mouse events through Settings and the timeline. It checks subtitle sizing, mini-player, thumbnails and keyboard input. Verify pictures in the build logs. On physical machines also try high DPI, pointer loss, seeking while decoding high bit-rate media, caption reloads during a file change and shutdown with a pending seek. Previous checklists below describe earlier versions.
+
 # 3.0 fullscreen regression
 
 Play tests/Media/Orbit.mp4, enter fullscreen, wait for the row to disappear, and press Right twice and Left once. Check time and compact feedback without waking the row. Hold and release at 1.25×. Move to the edge and drag to 10%, 50% and 90%. Repeat with a paused video, track changes, Alt+Tab, and a size reload. Confirm actual text output using an SRT. Test bright and dark content at 100–200% scaling and across monitors.

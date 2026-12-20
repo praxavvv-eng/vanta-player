@@ -88,6 +88,17 @@
                     <StackPanel Orientation="Horizontal"><c:VIcon Data="{StaticResource Icon.Folder}" Width="17" Height="17"/><TextBlock Text="Open Folder" Margin="10,0,0,0"/></StackPanel>
                 </Button>
             </StackPanel>
+            <Button Width="360" Margin="0,24,0,0" Padding="16,10" Style="{StaticResource CardButton}" HorizontalContentAlignment="Stretch"
+                    Command="{Binding PlayItemCommand}" CommandParameter="{Binding Last}" ToolTip="{Binding Last.Path}"
+                    Visibility="{Binding Last, Converter={StaticResource NullToVis}}">
+                <DockPanel>
+                    <c:VIcon DockPanel.Dock="Right" Data="{StaticResource Icon.Play}" IsFilled="True" Width="13" Height="13" Margin="14,0,2,0"/>
+                    <StackPanel>
+                        <TextBlock Text="{Binding LastAction}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock Text="{Binding Last.Title}" Margin="0,3,0,0" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="284" HorizontalAlignment="Left"/>
+                    </StackPanel>
+                </DockPanel>
+            </Button>
             <!-- ===== Notice (engine / database problems, explained simply) ===== -->
             <Border Margin="0,18,0,0" Padding="18,12" CornerRadius="14" Background="#1AFF8A8A" BorderBrush="#33FF8A8A" BorderThickness="1"
                     Visibility="{Binding Notice, Converter={StaticResource NullToVis}}">

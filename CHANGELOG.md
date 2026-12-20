@@ -1,3 +1,7 @@
+# 4.0.0 preview
+
+Aven adds timeline images, mini-player, a Home resume shortcut, integrated subtitle appearance controls, and shared keyboard and button seek timing. Fixes category visibility bindings, mixed subtitle drops, progress write races and conflicting reloads. Retains the original installation identity.
+
 # 3.0.0 preview
 
 RC2 rebuilds the native renderer when changing subtitle size and limits the initial window to the desktop work area. Windows builds use SDK 10.0.405.

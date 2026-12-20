@@ -77,6 +77,7 @@ public sealed class SettingsService
     {
         s.DefaultSpeed = Math.Clamp(s.DefaultSpeed, 0.25, 4.0);
         s.HoldSpeed = Math.Clamp(s.HoldSpeed, 1.1, 4.0);
+        s.SeekSeconds = Math.Clamp(s.SeekSeconds, 1, 60);
         s.HoldThresholdMs = Math.Clamp(s.HoldThresholdMs, 120, 800);
         s.DefaultVolume = Math.Clamp(s.DefaultVolume, 0, 100);
         s.LastVolume = Math.Clamp(s.LastVolume, 0, 100);
