@@ -4,9 +4,11 @@
 
 A local movie and music player for Windows x64. Pick up a series where you left off, check a scene on the timeline or keep a small video window above your work. Playback works offline without an account.
 
-## Windows downloads
+## Windows x64 · 4.0.0 RC1
 
-[Browse release candidates and previous versions](https://github.com/praxavvv-eng/vanta-player/releases)
+**[Download the Windows installer](https://github.com/praxavvv-eng/vanta-player/releases/download/v4.0.0-rc.1/Aven-4.0.0-rc.1-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/praxavvv-eng/vanta-player/releases/download/v4.0.0-rc.1/Aven-4.0.0-rc.1-Windows-x64-Portable.zip) · [Source](https://github.com/praxavvv-eng/vanta-player/releases/download/v4.0.0-rc.1/Aven-4.0.0-rc.1-Source.zip) · [SHA-256](https://github.com/praxavvv-eng/vanta-player/releases/download/v4.0.0-rc.1/SHA256SUMS.txt)
+
+[Release notes](https://github.com/praxavvv-eng/vanta-player/releases/tag/v4.0.0-rc.1) · [Windows build and 182 tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50613705705) · [Previous versions](https://github.com/praxavvv-eng/vanta-player/releases)
 
 Close VANTA Player and run **Setup.exe** using your previous installation folder. There is no need to uninstall Version 3. For portable use, extract the whole ZIP and run **VantaPlayer.exe**. Both editions include .NET and VLC and use the same settings and history. The installer is unsigned.
 

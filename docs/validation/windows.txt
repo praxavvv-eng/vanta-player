@@ -1,0 +1,27 @@
+category Audio -> SecAudio
+category Appearance -> SecAppearance
+category Playback -> SecPlayback
+category Subtitles -> SecSubtitles
+category Keyboard -> SecKeyboard
+category Application -> SecApplication
+category Appearance -> SecAppearance
+category Playback -> SecPlayback
+playing observed 812ms working set 222MiB
+playing True 30200 seekable True
+click 15100
+drag 5947
+preview and mini passed
+requested 3020 actual 3020 state Paused
+requested 15100 actual 15100 state Paused
+requested 27180 actual 27180 state Paused
+requested 6040 actual 6040 state Paused
+fullscreen True Paused
+before size -1 1 6040
+after size -1 1 6040 Paused
+controls 0
+jump 22951 +10s opacity 0
+back 19152 opacity 0
+hold 2 controls 0
+restored 1.25
+Rapid switch and next/previous passed
+PASS

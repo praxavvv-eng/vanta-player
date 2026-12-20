@@ -1,0 +1,10 @@
+restart interval 5
+start True 18018 audio 1 subtitles 4
+selected 2/3 actual 2/3 12400
+resize 2/3 12400 Paused
+return 12400 Paused
+restart interval 17
+start True 13157 audio 1 subtitles 4
+selected 2/3 actual 2/3 12400
+resize 2/3 12400 Paused
+return 12400 Paused

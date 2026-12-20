@@ -1,9 +1,13 @@
-# Aven 4
+# Building Aven on Windows
 
-Build from dev/aven-4. Use dotnet restore --locked-mode followed by pwsh ./scripts/build-windows.ps1 on Windows with Inno Setup 6. CI adds a separate VantaSmoke build to exercise the real WPF overlay and native engine after the clean packaging step. Only tagged builds publish version-specific assets and recomputed hashes. Keep the release job scoped to contents write. Check docs/RELEASE.md before tagging.
+Install .NET SDK 10.0.405 x64, PowerShell 7 and Inno Setup 6. Use the repository root for all commands.
 
-# Windows builds
+```powershell
+dotnet restore --locked-mode
+dotnet test -c Release --no-restore
+pwsh ./scripts/build-windows.ps1
+```
 
-Push a dev/ branch or open a pull request. The Windows workflow selects .NET 10 using global.json, restores locked packages, runs tests and packages x64 with Inno Setup 6. It installs and launches in an isolated runner and checks the extracted portable copy. Download the four artifacts from the successful run. Candidate tags such as v4.0.0-rc.1 create GitHub prereleases. Stable publication requires owner approval.
+For a custom compiler location, set VANTA_ISCC to the full path to ISCC.exe. The local output directory is artifacts. Internal package filenames and VantaPlayer.exe retain their legacy names. GitHub assigns public Aven filenames and recomputes SHA-256 hashes at publication.
 
-For a local Windows build install the .NET 10.0.405 SDK listed in global.json and Inno Setup 6 and run pwsh ./scripts/build-windows.ps1. Set VANTA_ISCC to the full compiler path for custom installations. Outputs are under artifacts. SHA256SUMS.txt is produced by CI.
+Branch and pull request builds run Windows tests. Only a version tag can run the publishing job. Check the release notes and validation record before tagging. Keep previews marked as prereleases until stable acceptance is complete. The test-only VantaSmoke property belongs on the disposable hosted runner.

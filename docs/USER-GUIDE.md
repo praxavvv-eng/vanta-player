@@ -27,7 +27,7 @@ Move near the bottom in fullscreen or press Tab to reveal controls. Enable movem
 * Click anywhere along the seek bar, or drag to preview the time and release to seek. The player stays paused if it was paused. A lost capture cancels the preview.
 * Mouse wheel: volume.
 * In fullscreen the bottom row contains play, volume, time, the timeline, subtitles, audio, More and the exit button. Press Right twice for a brief +10s indicator with the default interval.
-* Windowed controls include the following items — timeline, volume, previous / back 10 s / play / forward 10 s / next, subtitles, audio, speed, display mode, more, fullscreen.
+* Windowed controls include the following items — timeline, volume, previous / back one interval / play / forward one interval / next, subtitles, audio, speed, display mode, more, fullscreen.
 
 ## Keyboard shortcuts (defaults, changeable in Settings -> Keyboard)
 | Key | Action |
@@ -68,7 +68,6 @@ Library, history and settings are stored in `%LOCALAPPDATA%\VantaPlayer` (Settin
 ## Known limitations
 * Rare or damaged files, encrypted/DRM content, and some HDR/AV1 files may not play or may stutter; Aven shows a plain message instead of technical errors.
 * "Previous frame" stepping is not supported by the playback engine (next frame is).
-* Glass panels are translucent rather than truly blurred: WPF cannot blur live video behind a panel without experimental Windows APIs, which this project avoids on purpose.
 * Press-and-hold works with a mouse and with touchpads that report a normal button press when you click and hold. A touchpad "tap-and-hold" or palm-style gesture that Windows does not report as a mouse press cannot be detected.
 * Rotation reloads the video at the current position.
 * Display rules: aspect-ratio and crop presets exist only in Fit mode and cancel each other; choosing another display mode clears them; zoom is unavailable while stretched.

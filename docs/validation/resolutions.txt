@@ -1,0 +1,7 @@
+1920x1080 open-to-positive-clock 641ms Playing ASS 1 native 903->6404 elapsed 5500ms CPU 2.82% working set 624MiB
+3840x2160 open-to-positive-clock 515ms Playing ASS 1 native 654->6403 elapsed 5500ms CPU 1.94% working set 1068MiB
+1920x1080 open-to-positive-clock 500ms Playing ASS 1 native 652->6402 elapsed 5516ms CPU 0.71% working set 614MiB
+3840x2160 open-to-positive-clock 500ms Playing ASS 1 native 903->6404 elapsed 5500ms CPU 1.80% working set 1066MiB
+1920x1080 open-to-positive-clock 500ms Playing ASS 1 native 654->6401 elapsed 5500ms CPU 1.73% working set 628MiB
+3840x2160 open-to-positive-clock 516ms Playing ASS 1 native 904->6152 elapsed 5500ms CPU 1.18% working set 1053MiB
+stopped 399MiB, missing: This video can't be found. It may have been moved, renamed or deleted.
