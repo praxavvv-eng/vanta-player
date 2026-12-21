@@ -13,6 +13,6 @@ Close the previous player and run the **Setup.exe** in this release. Keep the ex
 
 ## Why this is a candidate
 
-Text styling still takes about a second on the test clips. Styled or image subtitles may ignore these changes. Preview images depend on the source. Short tests showed faster uncached previews, similar memory and no consistent CPU savings. Longer viewing, audio sync, hardware-specific speed recovery, mixed display scaling and Windows 10 still need validation.
+Text styling still takes about a second on the test clips. Styled or image subtitles may ignore these changes. Preview images depend on the source. Short tests showed faster uncached previews, similar memory and no consistent CPU savings. One 4K sample in a diagnostic switching test showed no displayed frame. Longer viewing, audio sync, hardware-specific speed recovery, mixed display scaling and Windows 10 still need validation.
 
 See the [validation record](https://github.com/praxavvv-eng/vanta-player/blob/dev/aven-5/DEVELOPMENT_STATUS.md) and [screenshots](https://github.com/praxavvv-eng/vanta-player/tree/dev/aven-5/docs/screenshots). This is a personal-use prerelease.

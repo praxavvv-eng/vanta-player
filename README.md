@@ -8,7 +8,7 @@ A local movie and music player for Windows x64. Pick up a series where you left 
 
 **[Download the Windows installer](https://github.com/praxavvv-eng/vanta-player/releases/download/v5.0.0-rc.1/Aven-Video-Player-5.0.0-rc.1-Windows-x64-Setup.exe)** · [Portable ZIP](https://github.com/praxavvv-eng/vanta-player/releases/download/v5.0.0-rc.1/Aven-Video-Player-5.0.0-rc.1-Windows-x64-Portable.zip) · [Source](https://github.com/praxavvv-eng/vanta-player/releases/download/v5.0.0-rc.1/Aven-Video-Player-5.0.0-rc.1-Source.zip) · [SHA-256](https://github.com/praxavvv-eng/vanta-player/releases/download/v5.0.0-rc.1/SHA256SUMS.txt)
 
-[Release notes](https://github.com/praxavvv-eng/vanta-player/releases/tag/v5.0.0-rc.1) · [Windows build and 188 tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50727998525) · [Previous versions](https://github.com/praxavvv-eng/vanta-player/releases)
+[Release notes](https://github.com/praxavvv-eng/vanta-player/releases/tag/v5.0.0-rc.1) · [Windows build and 188 tests](https://github.com/praxavvv-eng/vanta-player/actions/runs/50728678115) · [Previous versions](https://github.com/praxavvv-eng/vanta-player/releases)
 
 Close Aven and run the downloaded **Setup.exe**. Keep your previous installation folder and the same Windows account. You can upgrade from V4 in place. For portable use, extract the whole ZIP and run **VantaPlayer.exe**. Both editions include .NET and VLC and use the same settings and history. The installer is unsigned. If Windows asks which player to use, choose Aven Video Player in Default apps.
 
@@ -29,7 +29,7 @@ Home keeps your latest title within reach. Open Library to see other episodes, p
 - Move anywhere over fullscreen video or press Tab to show controls. On upgrade this default switches on once. You can choose bottom-edge reveal again under Playback.
 - Choose subtitles from the playback row. Text styling briefly reloads video. Use Library for earlier files, playlists and favorites.
 
-[Home](docs/screenshots/Home.png) · [Resume](docs/screenshots/Continue.png) · [Maximized library](docs/screenshots/LibraryMax.png) · [Settings](docs/screenshots/Settings.png) · [Fullscreen](docs/screenshots/Fullscreen.png) · [Mini-player](docs/screenshots/Mini.png) · [Subtitles](docs/screenshots/Subtitles.png)
+[Home](docs/screenshots/Home.png) · [Resume](docs/screenshots/Continue.png) · [Maximized video](docs/screenshots/Maximized.png) · [Maximized library](docs/screenshots/LibraryMax.png) · [Settings](docs/screenshots/Settings.png) · [Fullscreen](docs/screenshots/Fullscreen.png) · [Mini-player](docs/screenshots/Mini.png) · [Subtitles](docs/screenshots/Subtitles.png)
 
 | Key | Action |
 | --- | --- |

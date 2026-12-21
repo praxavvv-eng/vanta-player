@@ -25,11 +25,19 @@ Raw runs for [V4](docs/validation/v4-comparison.txt), [V4 repeat](docs/validatio
 
 ## Windows checks
 
-[Windows integration run](https://github.com/praxavvv-eng/vanta-player/actions/runs/50727462098) used a generated 30-second movie and real pointer input. An early single-pixel startup probe could mistake the loading screen for video and was discarded. The revised test checks distinct colors at two locations on the generated gradient. All six reveal probes reached at least 90% opacity in 9–32 ms on the hosted desktop. A real 2× hold restored 1.25× in 0.7 ms and a sampled pixel changed within 54 ms. This runner can have Windows animations disabled. Eight category switches verified the selected and visible page. Their input cycles include deliberate pointer delays and cannot measure pure rendering latency.
+[Windows integration run](https://github.com/praxavvv-eng/vanta-player/actions/runs/50728678115) used a generated 30-second movie and real pointer input. An early single-pixel startup probe could mistake the loading screen for video and was discarded. The revised test detected distinct colors on two parts of the video at 750 ms. The video occupied the exact 1024 × 720 work area. The installed file command opened a maximized window with a path containing spaces. All six reveal probes reached at least 90% opacity in 10–44 ms on the hosted desktop. A real 2× hold restored 1.25× in 1.0 ms and a sampled pixel changed within 50 ms. Across runs, pixel change took as long as 341 ms. This runner can have Windows animations disabled. Eight category switches verified the selected and visible page. Their input cycles include deliberate pointer delays and cannot measure pure rendering latency.
 
-Paused and playing text refresh took 920 and 984 ms with no blank center sample in 42 observations. Shorter flashes between samples remain possible. Separate local tests with dual-audio MKV, HEVC, embedded tracks and external SRT preserved the selected track IDs and paused position at six seconds. After serializing frame capture with player teardown, the four local refreshes took 864–1002 ms. [Local results](docs/validation/captions.txt) record the last toast text even after it has faded. Active preview checks use actual pointer movement over the rail after changing text size.
+Paused and playing text refresh took 910 and 974 ms with no blank center sample in 44 observations. Shorter flashes between samples remain possible. Separate local tests with dual-audio MKV, HEVC, embedded tracks and external SRT preserved the selected track IDs and paused position at six seconds. After serializing frame capture with player teardown, the four local refreshes took 864–1002 ms. [Local results](docs/validation/captions.txt) record the last toast text even after it has faded. Active preview checks use actual pointer movement over the rail after changing text size.
 
 The Windows job builds the production installer and portable archive before compiling the integration harness. It validates clean installation, V4 upgrade, shortcut target, executable metadata, icon presence, Open With registration, bundled files, launch and uninstall. The V4 upgrade test uses a disposable account. Back up valuable local data before testing a candidate.
+
+## Switching, resume and seeking
+
+A maximized [16-open sequence](docs/validation/switches.txt) alternated 1080p, 4K, HEVC and dual-audio MKV. Working set for the fourth clip went from 580 to 600 MiB over four passes. Peak sampled working set was 1258 MiB and peak private memory was 1507 MiB. After a restart, 8003 ms resumed at 8044 ms and both custom settings persisted. Production disables decoder statistics. Those zero counters are unavailable data.
+
+In a separate [32-open diagnostic run](docs/validation/diagnostic.txt) with VLC statistics enabled, one 4K sample showed no displayed frames and a zero clock. Subsequent opens worked. The counters recorded no lost pictures, which cannot rule out stalls. A [two-hour generated timeline](docs/validation/long-seeks.txt) made from a loop of Orbit confirmed the last target of six rapid three-seek groups, including the final seconds. It was only played for short intervals.
+
+[Windows interaction log](docs/validation/windows-v5.txt)
 
 ## Remaining checks
 

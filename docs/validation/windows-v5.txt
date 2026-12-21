@@ -1,0 +1,48 @@
+input cycle incl. pointer waits 156ms
+category Audio -> SecAudio
+input cycle incl. pointer waits 156ms
+category Appearance -> SecAppearance
+input cycle incl. pointer waits 141ms
+category Playback -> SecPlayback
+input cycle incl. pointer waits 156ms
+category Subtitles -> SecSubtitles
+input cycle incl. pointer waits 141ms
+category Keyboard -> SecKeyboard
+input cycle incl. pointer waits 140ms
+category Application -> SecApplication
+input cycle incl. pointer waits 141ms
+category Appearance -> SecAppearance
+input cycle incl. pointer waits 140ms
+category Playback -> SecPlayback
+first colored sample 750ms
+maximized video extent 1024,720 work area 0,0,1024,720
+playing observed 797ms working set 254MiB
+playing True 30200 seekable True
+Single and double clicks passed
+click 15100
+drag 5947
+preview and mini passed
+requested 3020 actual 3020 state Paused
+requested 15100 actual 15100 state Paused
+requested 27180 actual 27180 state Paused
+requested 6040 actual 6040 state Paused
+fullscreen True Paused
+before size -1 1 6040
+subtitle transition 910ms samples 21 blank 0
+after size -1 1 6040 Paused
+subtitle transition 974ms samples 23 blank 0
+active preview True playing True seek True hover True duration 30200
+reveal 0.5,0.5 23ms
+reveal 0.4,0.04 44ms
+reveal 0.03,0.45 20ms
+reveal 0.97,0.5 24ms
+reveal 0.55,0.96 34ms
+reveal 0.5,0.5 10ms
+controls 0
+jump 16704 +10s opacity 0
+back 12402 opacity 0
+hold 2 controls 0
+restored 1.25 after 1.0ms
+post-release pixel change 50ms changed True
+Rapid switch and next/previous passed
+PASS
