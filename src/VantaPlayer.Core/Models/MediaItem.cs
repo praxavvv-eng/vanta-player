@@ -47,6 +47,18 @@ public sealed class MediaItem : ObservableObject
 
     public bool HasProgress => DurationMs > 0 && PositionMs > 5000 && !IsCompleted;
 
+    // Preserve the distinguishing episode number when the end of a long name is trimmed.
+    public string CardTitle
+    {
+        get
+        {
+            if (Title.Length <= 20 || !Services.EpisodeParser.TryParse(Path, out int season, out int episode))
+                return Title;
+            string prefix = season > 0 ? $"S{season:00}E{episode:00}" : $"E{episode:00}";
+            return Title.StartsWith(prefix, StringComparison.OrdinalIgnoreCase) ? Title : $"{prefix}  {Title}";
+        }
+    }
+
     public string WatchTime => HasProgress
         ? Services.TimeFormat.Format(PositionMs) + " / " + Services.TimeFormat.Format(DurationMs)
         : Subtitle;

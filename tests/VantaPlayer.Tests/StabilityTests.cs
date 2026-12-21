@@ -47,6 +47,17 @@ public class StabilityTests
         Assert.True(t.Accept(12500,250));
     }
     [Fact]
+    public void LongEpisodeCardsRemainDistinct()
+    {
+        var item = new MediaItem { Title = "Along the Coast - A Very Long Episode Name", Path = "Along the Coast Season 2 Episode 6.mp4" };
+        Assert.StartsWith("S02E06", item.CardTitle);
+        item.Path = "Along the Coast Season 2 Episode 5.mp4";
+        Assert.StartsWith("S02E05", item.CardTitle);
+        item.Path = "Along the Coast.mp4";
+        Assert.Equal(item.Title, item.CardTitle);
+    }
+
+    [Fact]
     public void HistoryTimeAndProgressAgree()
     {
         var item = new MediaItem {PositionMs=65000,DurationMs=3900000};

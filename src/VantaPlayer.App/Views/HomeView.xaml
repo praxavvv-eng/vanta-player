@@ -33,7 +33,7 @@
                         </c:VIcon>
                     </Border>
                     <StackPanel Grid.Column="1" Margin="13,0,6,0">
-                        <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
+                        <TextBlock Text="{Binding CardTitle}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
                                    TextWrapping="Wrap" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="36" Foreground="{DynamicResource TextPrimaryBrush}"/>
                         <TextBlock Text="{Binding WatchTime}" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
                         <TextBlock Text="File missing" FontSize="11.5" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0"
@@ -88,15 +88,15 @@
                     <StackPanel Orientation="Horizontal"><c:VIcon Data="{StaticResource Icon.Folder}" Width="17" Height="17"/><TextBlock Text="Open Folder" Margin="10,0,0,0"/></StackPanel>
                 </Button>
             </StackPanel>
-            <Button Width="360" Margin="0,24,0,0" Padding="16,10" Style="{StaticResource CardButton}" HorizontalContentAlignment="Stretch"
+            <Button Width="360" Margin="0,24,0,0" Style="{StaticResource CardButton}" HorizontalContentAlignment="Stretch"
                     Command="{Binding PlayItemCommand}" CommandParameter="{Binding Last}" ToolTip="{Binding Last.Path}"
                     Visibility="{Binding Last, Converter={StaticResource NullToVis}}">
-                <DockPanel>
-                    <c:VIcon DockPanel.Dock="Right" Data="{StaticResource Icon.Play}" IsFilled="True" Width="13" Height="13" Margin="14,0,2,0"/>
+                <DockPanel Margin="16,12">
+                    <c:VIcon DockPanel.Dock="Right" Foreground="{DynamicResource TextPrimaryBrush}" Data="{StaticResource Icon.Play}" IsFilled="True" Width="13" Height="13" Margin="14,0,2,0"/>
                     <StackPanel>
                         <TextBlock Text="{Binding LastAction}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
                         <TextBlock Text="File unavailable" FontSize="12" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding Last.IsMissing, Converter={StaticResource BoolToVis}}"/>
-                        <TextBlock Text="{Binding Last.Title}" Margin="0,3,0,0" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="284" HorizontalAlignment="Left"/>
+                        <TextBlock Text="{Binding Last.CardTitle}" Foreground="{DynamicResource TextPrimaryBrush}" FontWeight="SemiBold" Margin="0,3,0,0" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="284" HorizontalAlignment="Left"/>
                         <StackPanel Visibility="{Binding Last.HasProgress, Converter={StaticResource BoolToVis}}">
                             <TextBlock Text="{Binding Last.WatchTime}" FontSize="12" Margin="0,4" Foreground="{DynamicResource TextSecondaryBrush}"/>
                             <ProgressBar Style="{StaticResource ThinProgress}" Value="{Binding Last.Progress, Mode=OneWay}"/>

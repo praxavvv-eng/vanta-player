@@ -35,6 +35,11 @@ public partial class App {
  if (Environment.GetEnvironmentVariable("RUNNER_ENVIRONMENT") != "github-hosted") return;
  var pt=v.PointToScreen(new Point(0,0));var end=v.PointToScreen(new Point(v.ActualWidth,v.ActualHeight));
  int x=(int)pt.X,y=(int)pt.Y,w=(int)end.X-x,h=(int)end.Y-y;
+ if(name=="LibraryMax"){
+ var area=SystemParameters.WorkArea;
+ int right=Math.Min(x+w,(int)area.Right), bottom=Math.Min(y+h,(int)area.Bottom);
+ x=Math.Max(x,(int)area.Left);y=Math.Max(y,(int)area.Top);w=right-x;h=bottom-y;
+ }
  for(int i=x+8;i<x+w-6;i+=24)for(int j=y+8;j<y+h-6;j+=24)
  if(!Mine(WindowFromPoint(((long)j<<32)|(uint)i))){File.AppendAllText("artifacts/logs/playback.txt",$"occluded {i},{j} {name}\n");return;}
  var dc=GetDC(IntPtr.Zero);var mem=CreateCompatibleDC(dc);var bmp=CreateCompatibleBitmap(dc,w,h);var prev=SelectObject(mem,bmp);
@@ -89,9 +94,12 @@ public partial class App {
  library.UpsertItem(path);library.RecordPlayStart(path);library.SaveProgress(path,i*325000,3600000,false);
  }
  await vm.Home.RefreshLastAsync();await Task.Delay(200);Capture(win,"Continue");
+ var title=Children(win).OfType<TextBlock>().First(t=>t.IsVisible && t.Text.StartsWith("S02E"));
+ Require(title.Foreground is SolidColorBrush brush && brush.Color.R>150 && title.ActualWidth>160,"Readable resume title");
  var libraryButton=Children(win).OfType<Button>().Single(b=>b.Name=="LibraryButton");
  await Pointer(libraryButton,.5); await Task.Delay(550);
- Require(vm.Home.ContinueItems.Count>=6,"History");
+ Require(vm.Home.ContinueItems.Count==6,"History");
+ Require(vm.Home.ContinueItems.Select(t=>t.CardTitle.Substring(0,6)).Distinct().Count()==6,"Distinct episodes");
  Capture(win,"Library");
  win.WindowState=WindowState.Maximized;await Task.Delay(400);Capture(win,"LibraryMax");
  win.WindowState=WindowState.Normal;await Task.Delay(350);
