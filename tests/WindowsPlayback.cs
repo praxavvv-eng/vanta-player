@@ -196,10 +196,17 @@ public partial class App {
  p.TogglePlay();await Task.Delay(900);Capture(layer,"PlayingResized");
  await Resize(-25);
  Require(p.IsPlaying,"Playing appearance restore");
- view.ShowPreview(rail.ActualWidth*.15);
- view.ShowPreview(rail.ActualWidth*.55);
- view.ShowPreview(rail.ActualWidth*.75);
+ var approach=layer.PointToScreen(new Point(layer.ActualWidth*.35,layer.ActualHeight*.68));
+ SetCursorPos((int)approach.X,(int)approach.Y);
+ for(int n=0;n<40 && (!p.CanSeek || !rail.IsHitTestVisible);n++)await Task.Delay(20);
+ Require(p.CanSeek && rail.IsHitTestVisible,"Timeline unavailable after renderer change");
+ foreach(double fraction in new[]{.15,.55,.75}){
+ var hover=rail.PointToScreen(new Point(rail.ActualWidth*fraction,rail.ActualHeight*.5));
+ SetCursorPos((int)hover.X,(int)hover.Y);
+ await Task.Delay(35);
+ }
  for(int n=0;n<80 && frame.Source==null;n++) await Task.Delay(25);
+ Note($"active preview {frame.Source!=null} playing {p.IsPlaying} seek {p.CanSeek} hover {rail.IsMouseOver} duration {p.DurationMs}");
  Require(frame.Source!=null && p.IsPlaying,"Active preview");
  p.SeekTo(1000);
 

@@ -1012,8 +1012,15 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         }
         if (!Current()) return;
         var rendered = await SnapshotAsync(_engine.Session);
+        for (int attempt = 0; rendered == null && Current() && attempt < 3; attempt++)
+        {
+            await Task.Delay(45);
+            if (!Current()) return;
+            rendered = await SnapshotAsync(_engine.Session);
+        }
         if (!Current()) return;
         if (rendered == null) Toast("Could not verify the refreshed frame");
+        else if (ToastText == "Reloading text subtitles…") ToastVisible = false;
         if (_resumeAfterRefresh && paused) _engine.Resume();
         if (!_resumeAfterRefresh && !paused) _engine.Pause();
         RefreshTracks();
