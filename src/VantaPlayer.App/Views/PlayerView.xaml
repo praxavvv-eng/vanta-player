@@ -17,6 +17,9 @@
                   TextElement.Foreground="{DynamicResource TextPrimaryBrush}"
                   TextElement.FontFamily="{StaticResource UiFont}">
 
+                <Border x:Name="FrameCover" Background="Black" Visibility="Collapsed" IsHitTestVisible="False">
+                    <Image x:Name="Still" Stretch="Uniform"/>
+                </Border>
                 <!-- Mouse surface: click = play/pause, double-click = fullscreen, press-and-hold = speed boost -->
                 <Border x:Name="Surface" Background="#01000000"/>
 

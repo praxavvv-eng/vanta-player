@@ -1,20 +1,22 @@
 ; VANTA Player - Inno Setup script. Built by scripts/build-windows.ps1 (ISCC.exe).
 #ifndef AppVersion
-  #define AppVersion "4.0.0"
+  #define AppVersion "5.0.0"
 #endif
 #ifndef PublishDir
   #define PublishDir "..\artifacts\publish"
 #endif
 
-#define AppName "Aven"
+#define AppName "Aven Video Player"
 #define AppExe  "VantaPlayer.exe"
 
 [Setup]
 AppId={{7B3C2F5E-4C1D-4E7A-9F0A-5D2B8E6A1C44}
 AppName={#AppName}
 AppVersion={#AppVersion}
-AppPublisher=VANTA
-DefaultDirName={autopf}\VANTA Player
+AppPublisher=Aven Video Player
+VersionInfoProductName=Aven Video Player
+VersionInfoDescription=Aven Video Player Setup
+DefaultDirName={autopf}\Aven Video Player
 DefaultGroupName={#AppName}
 DisableProgramGroupPage=yes
 OutputBaseFilename=VANTA-Setup
@@ -39,13 +41,15 @@ Name: "english"; MessagesFile: "compiler:Default.isl"
 
 [Tasks]
 Name: "desktopicon"; Description: "Create a &desktop shortcut"; GroupDescription: "Shortcuts:"
-Name: "fileassoc"; Description: "Offer Aven for video files (use Windows ""Default apps"" to make it the default)"; GroupDescription: "File types:"; Flags: unchecked
-Name: "audioassoc"; Description: "Offer Aven for audio files (MP3, FLAC, WAV and more)"; GroupDescription: "File types:"; Flags: unchecked
+Name: "fileassoc"; Description: "Offer Aven Video Player for video files (use Windows ""Default apps"" to make it the default)"; GroupDescription: "File types:"; Flags: unchecked
+Name: "audioassoc"; Description: "Offer Aven Video Player for audio files (MP3, FLAC, WAV and more)"; GroupDescription: "File types:"; Flags: unchecked
 
 [Files]
 Source: "{#PublishDir}\*"; DestDir: "{app}"; Flags: ignoreversion recursesubdirs createallsubdirs
 
 [InstallDelete]
+Type: files; Name: "{autoprograms}\Aven.lnk"; Check: IsUpgrade
+Type: files; Name: "{autodesktop}\Aven.lnk"; Check: IsUpgrade; Tasks: desktopicon
 Type: files; Name: "{autoprograms}\VANTA Player.lnk"; Check: IsUpgrade
 Type: files; Name: "{autodesktop}\VANTA Player.lnk"; Check: IsUpgrade; Tasks: desktopicon
 
@@ -54,10 +58,12 @@ Name: "{autoprograms}\{#AppName}"; Filename: "{app}\{#AppExe}"
 Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppExe}"; Tasks: desktopicon
 
 [Registry]
+Root: HKA; Subkey: "Software\Classes\Applications\VantaPlayer.exe"; ValueType: string; ValueName: "FriendlyAppName"; ValueData: "{#AppName}"; Flags: uninsdeletekey
+Root: HKA; Subkey: "Software\Classes\Applications\VantaPlayer.exe\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""
 ; Registers VANTA as an option under "Open with" (current user or all users, matching the install mode).
 ; The extension lists below must match MediaFileTypes.cs; a unit test (InstallerAssociationTests) enforces this.
 ; Video
-Root: HKA; Subkey: "Software\Classes\VantaPlayer.Video"; ValueType: string; ValueName: ""; ValueData: "Video file"; Flags: uninsdeletekey; Tasks: fileassoc
+Root: HKA; Subkey: "Software\Classes\VantaPlayer.Video"; ValueType: string; ValueName: ""; ValueData: "Aven Video Player video"; Flags: uninsdeletekey; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\VantaPlayer.Video\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\VantaPlayer.Video\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\.3gp\OpenWithProgids"; ValueType: string; ValueName: "VantaPlayer.Video"; ValueData: ""; Flags: uninsdeletevalue; Tasks: fileassoc
@@ -79,7 +85,7 @@ Root: HKA; Subkey: "Software\Classes\.vob\OpenWithProgids"; ValueType: string; V
 Root: HKA; Subkey: "Software\Classes\.webm\OpenWithProgids"; ValueType: string; ValueName: "VantaPlayer.Video"; ValueData: ""; Flags: uninsdeletevalue; Tasks: fileassoc
 Root: HKA; Subkey: "Software\Classes\.wmv\OpenWithProgids"; ValueType: string; ValueName: "VantaPlayer.Video"; ValueData: ""; Flags: uninsdeletevalue; Tasks: fileassoc
 ; Audio
-Root: HKA; Subkey: "Software\Classes\VantaPlayer.Audio"; ValueType: string; ValueName: ""; ValueData: "Audio file"; Flags: uninsdeletekey; Tasks: audioassoc
+Root: HKA; Subkey: "Software\Classes\VantaPlayer.Audio"; ValueType: string; ValueName: ""; ValueData: "Aven Video Player audio"; Flags: uninsdeletekey; Tasks: audioassoc
 Root: HKA; Subkey: "Software\Classes\VantaPlayer.Audio\DefaultIcon"; ValueType: string; ValueName: ""; ValueData: "{app}\{#AppExe},0"; Tasks: audioassoc
 Root: HKA; Subkey: "Software\Classes\VantaPlayer.Audio\shell\open\command"; ValueType: string; ValueName: ""; ValueData: """{app}\{#AppExe}"" ""%1"""; Tasks: audioassoc
 Root: HKA; Subkey: "Software\Classes\.aac\OpenWithProgids"; ValueType: string; ValueName: "VantaPlayer.Audio"; ValueData: ""; Flags: uninsdeletevalue; Tasks: audioassoc

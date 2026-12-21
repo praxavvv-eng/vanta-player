@@ -4,7 +4,7 @@
         xmlns:vm="clr-namespace:VantaPlayer.Desktop.ViewModels"
         xmlns:views="clr-namespace:VantaPlayer.Desktop.Views"
         xmlns:c="clr-namespace:VantaPlayer.Desktop.Controls"
-        Title="Aven" Width="1280" Height="780" MinWidth="960" MinHeight="600"
+        Title="Aven Video Player" Width="1280" Height="780" MinWidth="960" MinHeight="600"
         WindowStartupLocation="CenterScreen" WindowStyle="None" Background="#000000"
         AllowDrop="True" UseLayoutRounding="True" SnapsToDevicePixels="True"
         Icon="Assets/aven.ico"
@@ -27,7 +27,7 @@
               Visibility="{Binding ShowTitleBar, Converter={StaticResource BoolToVis}}">
             <StackPanel Orientation="Horizontal" Margin="18,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False">
                 <Image Source="/Assets/aven.png" Width="18" Height="18" Stretch="Uniform"/>
-                <TextBlock Text="Aven" Margin="9,0,0,0" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                <TextBlock Text="Aven Video Player" Margin="9,0,0,0" FontSize="12.5" FontWeight="SemiBold" VerticalAlignment="Center" Foreground="{DynamicResource TextSecondaryBrush}"/>
             </StackPanel>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Right" VerticalAlignment="Top">
                 <Button x:Name="MinButton" Style="{StaticResource CaptionButton}" WindowChrome.IsHitTestVisibleInChrome="True" ToolTip="Minimize">

@@ -5,7 +5,7 @@
     <UserControl.Resources>
         <!-- One media card, reused by every list on this screen -->
         <DataTemplate x:Key="MediaCard">
-            <Button Style="{StaticResource CardButton}" Width="276" Height="112" Margin="0,0,14,14"
+            <Button Style="{StaticResource CardButton}" Width="262" Height="120" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Margin="0,0,12,12"
                     Command="{Binding DataContext.PlayItemCommand, RelativeSource={RelativeSource AncestorType=UserControl}}"
                     CommandParameter="{Binding}" ContextMenuOpening="Card_ContextMenuOpening" ToolTip="{Binding Path}">
                 <Grid Margin="16,14,14,14">
@@ -34,8 +34,8 @@
                     </Border>
                     <StackPanel Grid.Column="1" Margin="13,0,6,0">
                         <TextBlock Text="{Binding Title}" FontSize="13.5" FontWeight="SemiBold" TextTrimming="CharacterEllipsis"
-                                   TextWrapping="Wrap" MaxHeight="38" Foreground="{DynamicResource TextPrimaryBrush}"/>
-                        <TextBlock Text="{Binding Subtitle}" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
+                                   TextWrapping="Wrap" LineHeight="18" LineStackingStrategy="BlockLineHeight" MaxHeight="36" Foreground="{DynamicResource TextPrimaryBrush}"/>
+                        <TextBlock Text="{Binding WatchTime}" Style="{StaticResource MutedText}" TextTrimming="CharacterEllipsis" Margin="0,4,0,0"/>
                         <TextBlock Text="File missing" FontSize="11.5" Foreground="{DynamicResource DangerBrush}" Margin="0,3,0,0"
                                    Visibility="{Binding IsMissing, Converter={StaticResource BoolToVis}}"/>
                     </StackPanel>
@@ -78,7 +78,7 @@
         </Grid>
         <StackPanel Grid.Row="1" VerticalAlignment="Center" HorizontalAlignment="Center" Margin="0,0,0,64" x:Name="Landing">
             <Image Source="/Assets/aven.png" Width="52" Height="52" Stretch="Uniform"/>
-            <TextBlock Text="Aven" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
+            <TextBlock Text="Aven Video Player" FontFamily="{StaticResource DisplayFont}" FontSize="30" FontWeight="SemiBold" HorizontalAlignment="Center" Margin="0,10,0,0"/>
             <TextBlock Text="Drop a video, song or folder here" Style="{StaticResource SecondaryText}" HorizontalAlignment="Center" Margin="0,9,0,30"/>
             <StackPanel Orientation="Horizontal" HorizontalAlignment="Center">
                 <Button Style="{StaticResource PrimaryButton}" Command="{Binding OpenVideoCommand}" ToolTip="Open file (Ctrl+O)" Padding="26,13">
@@ -95,7 +95,12 @@
                     <c:VIcon DockPanel.Dock="Right" Data="{StaticResource Icon.Play}" IsFilled="True" Width="13" Height="13" Margin="14,0,2,0"/>
                     <StackPanel>
                         <TextBlock Text="{Binding LastAction}" FontSize="12" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                        <TextBlock Text="File unavailable" FontSize="12" Foreground="{DynamicResource DangerBrush}" Visibility="{Binding Last.IsMissing, Converter={StaticResource BoolToVis}}"/>
                         <TextBlock Text="{Binding Last.Title}" Margin="0,3,0,0" FontSize="14" TextTrimming="CharacterEllipsis" MaxWidth="284" HorizontalAlignment="Left"/>
+                        <StackPanel Visibility="{Binding Last.HasProgress, Converter={StaticResource BoolToVis}}">
+                            <TextBlock Text="{Binding Last.WatchTime}" FontSize="12" Margin="0,4" Foreground="{DynamicResource TextSecondaryBrush}"/>
+                            <ProgressBar Style="{StaticResource ThinProgress}" Value="{Binding Last.Progress, Mode=OneWay}"/>
+                        </StackPanel>
                     </StackPanel>
                 </DockPanel>
             </Button>

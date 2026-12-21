@@ -86,26 +86,43 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _window = window;
         _dialogs = dialogs;
 
-        _engine.StateChanged += s => RunOnUi(() => ApplyState(s));
-        _engine.LengthChanged += l => RunOnUi(() => ApplyLength(l));
+        void SessionUi(Action work)
+        {
+            int session = _engine.Session, epoch = _reloadEpoch;
+            RunOnUi(() =>
+            {
+                if (!_disposed && session == _engine.Session && epoch == _reloadEpoch &&
+                    _engine.CurrentPath == CurrentPath) work();
+            });
+        }
+        _engine.StateChanged += s => SessionUi(() => ApplyState(s));
+        _engine.LengthChanged += l => SessionUi(() => ApplyLength(l));
         _engine.EndReached += () =>
         {
             int epoch = _reloadEpoch;
-            RunOnUi(() => { if (epoch == _reloadEpoch && _engine.State != PlaybackState.Opening) OnEnded(); });
+            SessionUi(() => { if (epoch == _reloadEpoch && _engine.State != PlaybackState.Opening) OnEnded(); });
         };
-        _engine.ErrorOccurred += m => RunOnUi(() => ShowError(m));
-        _engine.TracksMayHaveChanged += () => RunOnUi(() => { _trackTimer.Stop(); _trackTimer.Start(); });
-        _engine.Buffering += pct => RunOnUi(() => IsBusy = Timeline.Pending == null && pct < 100f && State != PlaybackState.Paused && State != PlaybackState.Idle);
+        _engine.ErrorOccurred += m => SessionUi(() => ShowError(m));
+        _engine.TracksMayHaveChanged += () => SessionUi(() => { _trackTimer.Stop(); _trackTimer.Start(); });
+        _engine.Buffering += pct => SessionUi(() => IsBusy = Timeline.Pending == null && pct < 100f && State != PlaybackState.Paused && State != PlaybackState.Idle);
         _engine.TimeChanged += OnEngineTime;
         _seekCheck.Tick += (_, _) =>
         {
             if (_disposed || Timeline.Pending == null) { _seekCheck.Stop(); return; }
+            var pending = Timeline.Pending;
             if (!IsScrubbing && Timeline.Confirm(Timeline.Revision, _engine.TimeMs, Environment.TickCount64))
             {
                 _seekCheck.Stop();
                 if (Math.Abs(PositionMs - Timeline.Confirmed) > 1000) Toast("Seek adjusted to available position");
                 PositionMs = Timeline.Confirmed;
                 UpdateTimeTexts();
+            }
+            else if (pending != null && Timeline.Pending == null)
+            {
+                _seekCheck.Stop();
+                PositionMs = Timeline.Confirmed;
+                UpdateTimeTexts();
+                Toast("Seek unavailable");
             }
         };
 
@@ -434,6 +451,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             _engine.Resume();
         }
         _saveTimer.Start();
+        if (Timeline.Pending != null) _seekCheck.Start();
         IsFullscreen = _window.IsFullscreen;
         _engine.SetEqualizerPreset(_settings.Current.EqualizerPreset);
         if (!string.IsNullOrEmpty(_settings.Current.AudioDeviceId)) _engine.SetAudioDevice(_settings.Current.AudioDeviceId);
@@ -456,7 +474,11 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         _prefTimer.Stop();
         _forCurrent = _dropped;
         _dropped = [];
+        CoverFrame?.Invoke(null);
+        _refreshingText = false;
+        _deferredSeek = null;
         _attachedTracks.Clear();
+        DurationMs = PositionMs = 0;
         _reloadEpoch++;
         _burst.Reset();
         Timeline.Reset();
@@ -559,13 +581,13 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void OnEngineTime(long ms)
     {
-        int revision = Timeline.Revision;
+        int revision = Timeline.Revision, session = _engine.Session;
         if (Interlocked.Exchange(ref _timeQueued, 1) != 0) return;
         UiDispatcher.BeginInvoke(() =>
         {
             Interlocked.Exchange(ref _timeQueued, 0);
             if (_disposed || IsScrubbing) return;
-            if (Timeline.Pending != null || revision != Timeline.Revision || _engine.CurrentPath != CurrentPath) return;
+            if (Timeline.Pending != null || session != _engine.Session || revision != Timeline.Revision || _engine.CurrentPath != CurrentPath) return;
             // Re-sample on the dispatcher instead of displaying a queued event payload.
             long time = _engine.TimeMs;
             if (!Timeline.Confirm(revision, time, Environment.TickCount64)) return;
@@ -665,6 +687,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     public void TogglePlay()
     {
+        if (_refreshingText) { _resumeAfterRefresh = !_resumeAfterRefresh; return; }
         if (HasError || !HasMedia) return;
         switch (State)
         {
@@ -690,7 +713,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     {
         if (!HasMedia || State == PlaybackState.Idle) return;
         if (!CanSeek || IsScrubbing) return;
-        long origin = Timeline.Pending ?? PositionMs;
+        long origin = _deferredSeek ?? Timeline.Pending ?? PositionMs;
         long target = Math.Clamp(origin + deltaMs, 0, Math.Max(0, DurationMs - 1));
         SeekTo(target);
         SeekFeedback = _burst.Add(target - origin, Environment.TickCount64);
@@ -699,6 +722,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     public void SeekTo(long ms)
     {
+        if (_refreshingText) { _deferredSeek = ms; return; }
         if (State == PlaybackState.Ended || State == PlaybackState.Stopped)
         {
             _forceStartMs = Math.Clamp(ms, 0, Math.Max(0, DurationMs - 1));
@@ -709,7 +733,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         ms = Math.Clamp(ms, 0, max);
         if (!CanSeek) return;
         ms = Math.Min(ms, DurationMs - 1);
-        Timeline.Commit(ms, Environment.TickCount64);
+        Timeline.Commit(ms, Environment.TickCount64, IsPlaying ? Speed : 0);
         _seekCheck.Start();
         IsBusy = false;
         _engine.TimeMs = ms;
@@ -848,7 +872,73 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private int _resizeRequest;
     private readonly SemaphoreSlim _resizeGate = new(1);
+    public event Action<System.Windows.Media.ImageSource?>? CoverFrame;
+    private long? _deferredSeek;
+    private bool _refreshingText, _resumeAfterRefresh;
+    private async Task<System.Windows.Media.Imaging.BitmapSource?> SnapshotAsync(int session)
+    {
+        var file = Path.Combine(Path.GetTempPath(), $"aven-{Guid.NewGuid():N}.png");
+        return await Task.Run(async () =>
+        {
+            try
+            {
+                if (_engine.Session != session || !_engine.Snapshot(file)) return null;
+                for (int i = 0; i < 24 && session == _engine.Session; i++)
+                {
+                    if (File.Exists(file))
+                    {
+                        try
+                        {
+                            using var stream = File.OpenRead(file);
+                            var image = new System.Windows.Media.Imaging.BitmapImage();
+                            image.BeginInit();
+                            image.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
+                            image.DecodePixelWidth = 1280;
+                            image.StreamSource = stream;
+                            image.EndInit();
+                            image.Freeze();
+                            return image;
+                        }
+                        catch (IOException) { }
+                    }
+                    await Task.Delay(20);
+                }
+            }
+            catch (Exception ex) { Log.Warn("Could not retain the current video frame", ex); }
+            finally { try { File.Delete(file); } catch (IOException ex) { Log.Warn("Frame cleanup", ex); } }
+            return null;
+        });
+    }
+
     private async Task ReloadText(int ticket)
+    {
+        if (_disposed || !CanSeek || IsAudioOnly || CurrentPath == null || !_engine.NeedsRecreate(EngineConfig.FromSettings(Settings))) return;
+        EndHold();
+        int session = _engine.Session;
+        int request = _resizeRequest;
+        var still = await SnapshotAsync(session);
+        if (_disposed || ticket != _reloadEpoch || request != _resizeRequest || session != _engine.Session) return;
+        if (still == null) { Toast("Appearance saved for the next video"); return; }
+        CoverFrame?.Invoke(still);
+        try
+        {
+            await UiDispatcher.InvokeAsync(() => { }, DispatcherPriority.ContextIdle);
+            if (ticket != _reloadEpoch || request != _resizeRequest || _disposed) return;
+            _refreshingText = true;
+            _resumeAfterRefresh = State != PlaybackState.Paused;
+            await ApplyText(ticket);
+        }
+        finally
+        {
+            _refreshingText = false;
+            CoverFrame?.Invoke(null);
+            var deferred = _deferredSeek;
+            _deferredSeek = null;
+            if (!_disposed && ticket == _reloadEpoch && deferred.HasValue) SeekTo(deferred.Value);
+        }
+    }
+
+    private async Task ApplyText(int ticket)
     {
         if (_disposed || CurrentPath == null || IsAudioOnly) return;
         if (!CanSeek) { Toast("Size saved for the next video"); return; }
@@ -867,10 +957,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         {
             try
             {
-                CaptionSurface?.Invoke(false);
-                _engine.Recreate(config);
-                if (!_engine.IsInitialized) { ShowError(FriendlyErrors.EngineMissing); return; }
-                CaptionSurface?.Invoke(true);
+                if (!await _engine.ReplaceRendererAsync(config, Current, attach => CaptionSurface?.Invoke(attach))) return;
                 _engine.SetEqualizerPreset(Settings.EqualizerPreset);
             }
             catch (Exception ex)
@@ -899,18 +986,36 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
             if (item.Value) await _engine.AddSubtitleFileAsync(item.Key, false);
             else await _engine.AddAudioFileAsync(item.Key, false);
         }
-        await Task.Delay(230);
+        for (int i=0; i<45 && Current(); i++)
+        {
+            if ((audio < 0 || _engine.GetAudioTracks().Any(t=>t.Id==audio)) &&
+                (sub < 0 || _engine.GetSubtitleTracks().Any(t=>t.Id==sub))) break;
+            await Task.Delay(25);
+        }
         if (!Current()) return;
         _engine.SetAudioTrack(audio);
         _engine.SetSubtitle(sub);
         _engine.SetAudioDelayMs(AudioDelayMs);
         _engine.SetSubtitleDelayMs(SubtitleDelayMs);
         // Re-evaluate cues that began before the reload after selecting the track.
-        await Task.Delay(150);
+        for (int i=0; i<40 && Current(); i++)
+        {
+            await Task.Delay(25);
+            if (_engine.CurrentSubtitleId == sub && _engine.CurrentAudioId == audio) break;
+        }
         if (!Current()) return;
-        if (Timeline.Pending == null) _engine.TimeMs = paused ? at : Math.Max(at, _engine.TimeMs);
-        await Task.Delay(150);
+        _engine.TimeMs = paused ? at : Math.Max(at, _engine.TimeMs);
+        for (int i=0; i<30 && Current(); i++)
+        {
+            await Task.Delay(20);
+            if ((_engine.MediaPlayer?.IsPlaying == true || paused) && Math.Abs(_engine.TimeMs - at) < 1800) break;
+        }
         if (!Current()) return;
+        var rendered = await SnapshotAsync(_engine.Session);
+        if (!Current()) return;
+        if (rendered == null) Toast("Could not verify the refreshed frame");
+        if (_resumeAfterRefresh && paused) _engine.Resume();
+        if (!_resumeAfterRefresh && !paused) _engine.Pause();
         RefreshTracks();
         if (_engine.CurrentSubtitleId != sub || _engine.CurrentAudioId != audio) Toast("Check track selection after reload");
     }
@@ -1243,6 +1348,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (_wasPlayingBeforeLeave) _engine.Pause();
         SaveProgress(false);
         _saveTimer.Stop();
+        _seekCheck.Stop();
         ActiveFlyout = "";
         if (_window.IsFullscreen) _window.SetFullscreen(false);
     }
@@ -1264,7 +1370,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
     private void SaveProgress(bool synchronous)
     {
         var path = CurrentPath;
-        if (path == null || DurationMs <= 0 || HasError) return;
+        if (path == null || DurationMs <= 0 || HasError || _engine.CurrentPath != path) return;
         long pos = PositionMs, dur = DurationMs;
         bool completed = ResumePolicy.IsCompleted(pos, dur, _settings.Current.CompletedThresholdPercent);
         void Write()
@@ -1280,6 +1386,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         if (_disposed) return;
         EndHold();
         SaveProgress(true);
+        _progress.Flush();
         _reloadEpoch++;
         _saveTimer.Stop();
     }

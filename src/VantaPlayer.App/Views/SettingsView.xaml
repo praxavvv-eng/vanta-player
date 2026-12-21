@@ -502,7 +502,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                 <TextBlock Text="Theme" FontSize="14" FontWeight="SemiBold"/>
-                                <TextBlock Text="Aven always uses a true AMOLED-black theme." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                <TextBlock Text="Aven Video Player always uses a true AMOLED-black theme." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                             </StackPanel>
                             <ContentControl Grid.Column="1" VerticalAlignment="Center">
                                 <TextBlock Text="AMOLED black" Foreground="{DynamicResource TextSecondaryBrush}" FontSize="13.5"/>
@@ -621,7 +621,7 @@
                         <Grid>
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
-                                <StackPanel Orientation="Horizontal"><Image Source="/Assets/aven.png" Width="24" Height="24" Margin="0,0,9,0"/><TextBlock Text="Aven" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/></StackPanel>
+                                <StackPanel Orientation="Horizontal"><Image Source="/Assets/aven.png" Width="24" Height="24" Margin="0,0,9,0"/><TextBlock Text="Aven Video Player" VerticalAlignment="Center" FontSize="16" FontWeight="SemiBold"/></StackPanel>
                                 
                             </StackPanel>
                             <ContentControl Grid.Column="1" VerticalAlignment="Center">
@@ -682,7 +682,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                 <TextBlock Text="File associations" FontSize="14" FontWeight="SemiBold"/>
-                                <TextBlock Text="Choose Aven as the default app for video files in Windows settings." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                <TextBlock Text="Choose Aven Video Player as the default app for video files in Windows settings." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                             </StackPanel>
                             <ContentControl Grid.Column="1" VerticalAlignment="Center">
                                 <Button Style="{StaticResource GlassButton}" Content="Open Windows default apps" Padding="16,9" Command="{Binding OpenDefaultAppsCommand}"/>
@@ -694,7 +694,7 @@
                             <Grid.ColumnDefinitions><ColumnDefinition Width="*"/><ColumnDefinition Width="Auto"/></Grid.ColumnDefinitions>
                             <StackPanel VerticalAlignment="Center" Margin="0,0,24,0">
                                 <TextBlock Text="Third-party licenses" FontSize="14" FontWeight="SemiBold"/>
-                                <TextBlock Text="Aven is built on LibVLC / LibVLCSharp, SQLite and .NET." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
+                                <TextBlock Text="Aven Video Player is built on LibVLC / LibVLCSharp, SQLite and .NET." Style="{StaticResource MutedText}" TextWrapping="Wrap" Margin="0,3,0,0"/>
                             </StackPanel>
                             <ContentControl Grid.Column="1" VerticalAlignment="Center">
                                 <Button Style="{StaticResource GlassButton}" Content="View licenses" Padding="16,9" Command="{Binding OpenLicensesCommand}"/>

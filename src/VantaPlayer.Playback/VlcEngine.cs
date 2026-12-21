@@ -130,6 +130,32 @@ public sealed class VlcEngine : IDisposable
     /// Rebuilds the native player so new subtitle-appearance options take effect. The old player's handlers are removed
     /// first, and it is destroyed on the playback queue after every operation already queued for it.
     /// </summary>
+    public async Task<bool> ReplaceRendererAsync(EngineConfig config, Func<bool> current, Action<bool> attach)
+    {
+        // Prepare without interrupting the old session. Commit on the caller's UI context.
+        var pair = await Task.Run(() =>
+        {
+            var lib = CreateLibVlc(config.BuildOptions());
+            try { return (lib, player: new MediaPlayer(lib)); }
+            catch { lib.Dispose(); throw; }
+        });
+        if (_disposed || !current())
+        {
+            await Task.Run(() => { pair.player.Dispose(); pair.lib.Dispose(); });
+            return false;
+        }
+        attach(false);
+        Interlocked.Increment(ref _openSerial);
+        DetachAndTearDownCurrent();
+        _libVlc = pair.lib;
+        _signature = config.Signature;
+        _queue.Attach(pair.player);
+        SetState(PlaybackState.Idle);
+        attach(true);
+        PlayerRecreated?.Invoke();
+        return true;
+    }
+
     public void Recreate(EngineConfig config)
     {
         lock (_initLock)
@@ -170,9 +196,12 @@ public sealed class VlcEngine : IDisposable
     }
 
     /// <summary>Subscribes to the player's events; the returned action unsubscribes them again.</summary>
+    public int Session => Volatile.Read(ref _openSerial);
+    private int _rateSerial;
     private Action WireEvents(MediaPlayer p)
     {
-        bool Live() => ReferenceEquals(p, _queue.Current);   // ignore anything from a replaced player
+        int session = Session;
+        bool Live() => session == Session && ReferenceEquals(p, _queue.Current);   // ignore anything from a replaced player
 
         EventHandler<EventArgs> opening = (_, _) => { if (Live()) SetState(PlaybackState.Opening); };
         EventHandler<EventArgs> playing = (_, _) => { if (Live()) SetState(PlaybackState.Playing); };
@@ -251,6 +280,12 @@ public sealed class VlcEngine : IDisposable
             try
             {
                 if (serial != Volatile.Read(ref _openSerial)) return;
+                // Drain callbacks from the prior media before admitting the next session.
+                _unwire?.Invoke();
+                _unwire = null;
+                player.Stop();
+                if (serial != Session || !ReferenceEquals(player, _queue.Current)) return;
+                _unwire = WireEvents(player);
                 using var media = new Media(lib, path, FromType.FromPath);
                 if (options.SubtitlePercent > 0)
                     media.AddOption(":freetype-rel-fontsize=" + Math.Clamp((int)Math.Round(1600d / options.SubtitlePercent), 4, 40));
@@ -336,9 +371,10 @@ public sealed class VlcEngine : IDisposable
     public void SetRate(float rate, Action<bool>? completed = null)
     {
         int serial = Volatile.Read(ref _openSerial);
+        int request = Interlocked.Increment(ref _rateSerial);
         if (!_queue.Post(p =>
         {
-            if (serial != Volatile.Read(ref _openSerial)) return;
+            if (serial != Session || request != Volatile.Read(ref _rateSerial)) return;
             bool accepted = false;
             try { accepted = p.SetRate(rate) == 0 && Math.Abs(p.Rate - rate) < 0.01f; }
             finally { completed?.Invoke(accepted); }
@@ -439,7 +475,7 @@ public sealed class VlcEngine : IDisposable
     {
         try
         {
-            var media = MediaPlayer?.Media;
+            using var media = MediaPlayer?.Media;
             if (media == null) return (0, 0);
             foreach (var t in media.Tracks)
             {

@@ -34,11 +34,13 @@ public sealed class SettingsRepository
         return new AppSettings();
     }
 
-    public void Save(AppSettings settings)
+    public static string Snapshot(AppSettings settings) => JsonSerializer.Serialize(settings, Options);
+    public void Save(AppSettings settings) => SaveSnapshot(Snapshot(settings));
+
+    public void SaveSnapshot(string json)
     {
         try
         {
-            var json = JsonSerializer.Serialize(settings, Options);
             _db.Execute("INSERT INTO app_settings(key, value) VALUES(@k, @v) ON CONFLICT(key) DO UPDATE SET value = excluded.value;",
                 ("@k", Key), ("@v", json));
         }

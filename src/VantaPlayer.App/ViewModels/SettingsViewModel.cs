@@ -400,7 +400,7 @@ public sealed class SettingsViewModel : ViewModelBase
         get
         {
             var v = Assembly.GetExecutingAssembly().GetName().Version;
-            return v == null ? "4.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
+            return v == null ? "5.0.0" : $"{v.Major}.{v.Minor}.{v.Build}";
         }
     }
 
@@ -439,7 +439,7 @@ public sealed class SettingsViewModel : ViewModelBase
     private async Task ClearHistoryAsync()
     {
         bool ok = await _dialogs.ConfirmAsync("Clear playback history?",
-            "Aven will forget what you watched and where you stopped. Your video files are never deleted. Favourites and playlists are kept.", "Clear history");
+            "Aven Video Player will forget what you watched and where you stopped. Your video files are never deleted. Favourites and playlists are kept.", "Clear history");
         if (!ok) return;
         await Task.Run(() => _library.ClearHistory());
         _dialogs.ShowToast("Playback history cleared");

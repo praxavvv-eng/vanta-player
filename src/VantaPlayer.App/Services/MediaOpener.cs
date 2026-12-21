@@ -178,6 +178,12 @@ public sealed class MediaOpener : ObservableObject
     public void PlayQueue(IReadOnlyList<string> paths, int index, IReadOnlyList<string>? subs = null)
     {
         ++_request;
+        // Only entry from outside playback maximizes. In-session opens, queue
+        // advances and Settings returns leave the user's window geometry alone.
+        if (_nav.Current != Screen.Player && index >= 0 && index < paths.Count &&
+            !MediaFileTypes.IsAudio(paths[index]) && System.Windows.Application.Current?.MainWindow is MainWindow window &&
+            !window.IsFullscreen)
+            window.WindowState = System.Windows.WindowState.Maximized;
         _player.OpenQueueAndStart(paths, index, subs);
         _nav.GoTo(Screen.Player);
     }

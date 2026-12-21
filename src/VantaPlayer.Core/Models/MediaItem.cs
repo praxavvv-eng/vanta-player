@@ -47,6 +47,10 @@ public sealed class MediaItem : ObservableObject
 
     public bool HasProgress => DurationMs > 0 && PositionMs > 5000 && !IsCompleted;
 
+    public string WatchTime => HasProgress
+        ? Services.TimeFormat.Format(PositionMs) + " / " + Services.TimeFormat.Format(DurationMs)
+        : Subtitle;
+
     public string Subtitle
     {
         get

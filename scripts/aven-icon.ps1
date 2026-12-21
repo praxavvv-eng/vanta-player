@@ -6,7 +6,7 @@ foreach($size in $sizes){
  $g=[Drawing.Graphics]::FromImage($bitmap)
  $g.SmoothingMode='AntiAlias'
  $g.ScaleTransform(($size/24.0),($size/24.0))
- foreach($piece in @(@{ink='#86DCCC';points=1,21,10,3,15,3,6,21},@{ink='#879CFC';points=10,21,13,15,16,15,14.5,12,17,7,24,21})){
+ foreach($piece in @(@{ink='#F4F5F7';points=1,21,10,3,15,3,6,21},@{ink='#AEB4BE';points=10,21,13,15,16,15,14.5,12,17,7,24,21})){
  $brush=[Drawing.SolidBrush]::new([Drawing.ColorTranslator]::FromHtml($piece.ink))
  $pts=for($i=0;$i -lt $piece.points.Length;$i+=2){[Drawing.PointF]::new($piece.points[$i],$piece.points[$i+1])}
  $g.FillPolygon($brush,[Drawing.PointF[]]$pts)

@@ -6,6 +6,16 @@ public sealed class OrderedProgress
     private readonly object _writer = new();
     private readonly Dictionary<string, Action> _latest = new(StringComparer.OrdinalIgnoreCase);
 
+    public void Flush()
+    {
+        lock (_writer)
+        {
+            Action[] pending;
+            lock (_latest) { pending = _latest.Values.ToArray(); _latest.Clear(); }
+            foreach (var save in pending) save();
+        }
+    }
+
     public void Submit(string path, Action save, bool synchronous = false)
     {
         lock (_latest) _latest[path] = save;

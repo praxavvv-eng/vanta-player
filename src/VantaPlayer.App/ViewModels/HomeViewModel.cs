@@ -147,7 +147,7 @@ public sealed class HomeViewModel : ViewModelBase
         }
     }
 
-    private string FriendlyHint() => "please reinstall Aven (details are in the log folder).";
+    private string FriendlyHint() => "please reinstall Aven Video Player (details are in the log folder).";
 
     // ============================================================ loading
 
@@ -163,6 +163,7 @@ public sealed class HomeViewModel : ViewModelBase
             var item = await Task.Run(() => _library.GetContinueWatching(1).FirstOrDefault() ?? _library.GetRecent(1).FirstOrDefault());
             if (ticket != _lastRequest) return;
             _last = item;
+            if (item != null) _ = CheckMissingAsync(new List<MediaItem> {item});
             OnPropertyChanged(nameof(Last));
             OnPropertyChanged(nameof(LastAction));
         }
@@ -192,7 +193,8 @@ public sealed class HomeViewModel : ViewModelBase
             if (token != _refreshToken) return;
 
             Fill(ContinueItems, data.cont);
-            Fill(RecentItems, data.recent);
+            var displayed = data.cont.Select(i => i.Path).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            Fill(RecentItems, data.recent.Where(i => displayed.Add(i.Path)).ToList());
             Fill(LibraryItems, data.list);
             LibraryTotal = data.shownTotal;
             OnPropertyChanged(nameof(CanLoadMore));
@@ -283,7 +285,7 @@ public sealed class HomeViewModel : ViewModelBase
     private async Task RemoveItemAsync(object? p)
     {
         if (p is not MediaItem item) return;
-        bool ok = await _dialogs.ConfirmAsync("Remove from Aven?",
+        bool ok = await _dialogs.ConfirmAsync("Remove from Aven Video Player?",
             $"\"{item.Title}\" will be removed from your library and history. The video file itself is not deleted.", "Remove");
         if (!ok) return;
         var path = item.Path;

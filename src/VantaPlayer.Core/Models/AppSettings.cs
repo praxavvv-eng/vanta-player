@@ -18,7 +18,8 @@ public sealed class AppSettings
 
     // ---- Hold to speed ----
     public bool HoldToSpeedEnabled { get; set; } = true;
-    public bool RevealAnywhere { get; set; }
+    public bool RevealAnywhere { get; set; } = true;
+    public int PointerDefaultsVersion { get; set; }
     public bool SeekPreviews { get; set; } = true;
     public bool PinMiniPlayer { get; set; } = true;
     public bool EpisodeNotice { get; set; } = true;

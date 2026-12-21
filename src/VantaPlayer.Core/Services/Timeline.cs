@@ -25,16 +25,29 @@ public sealed class Timeline
     public static double RailX(double x, double width, double thumb = 10) =>
         width <= thumb ? 0 : Math.Clamp((x - thumb / 2) / (width - thumb), 0, 1) * width;
     public void Reset() { Dragging = false; Pending = null; Confirmed = 0; Revision++; }
-    public int Commit(long ms, long now)
+    private long _started;
+    private double _speed;
+    public int Commit(long ms, long now, double speed = 0)
     {
         Pending = target = ms;
-        until = now + 3000;
+        _started = now;
+        _speed = Math.Clamp(speed, 0, 4);
+        until = now + (_speed == 0 ? 1800 : 2500);
         return ++Revision;
     }
     public bool Confirm(int revision, long native, long now)
     {
-        if (revision != Revision || native < 0 || Dragging) return false;
-        if (Pending != null && Math.Abs(native - target) > 180 && now < until) return false;
+        if (revision != Revision || Dragging) return false;
+        if (native < 0)
+        {
+            if (Pending != null && now >= until) Pending = null;
+            return false;
+        }
+        if (Pending != null && now < until)
+        {
+            double advance = Math.Min(1200, Math.Max(0, now - _started) * _speed);
+            if (native < target - 180 || native > target + 180 + advance) return false;
+        }
         Pending = null;
         Confirmed = native;
         return true;

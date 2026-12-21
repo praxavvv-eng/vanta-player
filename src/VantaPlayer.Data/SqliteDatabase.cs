@@ -83,7 +83,7 @@ public sealed class SqliteDatabase : IDisposable
                     }
                 }
                 return OpenInMemory(DatabaseFailure.Corruption,
-                    "VANTA found a damaged library file but couldn't set it aside, so it is running without saving. Nothing was deleted or changed.");
+                    "Aven Video Player found a damaged library file but couldn't set it aside, so it is running without saving. Nothing was deleted or changed.");
             }
 
             return OpenInMemory(failure, DatabaseErrorClassifier.UserMessage(failure));
@@ -207,7 +207,7 @@ public sealed class SqliteDatabase : IDisposable
 
     private void Initialize()
     {
-        // A library written by a newer VANTA must not be touched at all (not even switched to WAL mode).
+        // A library written by a newer Aven Video Player must not be touched at all (not even switched to WAL mode).
         long existing = Scalar<long>("PRAGMA user_version;");
         if (existing > CurrentSchemaVersion) throw new DatabaseNewerVersionException(existing);
 

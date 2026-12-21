@@ -20,7 +20,7 @@ public static class Log
             Directory.CreateDirectory(directory);
             _file = Path.Combine(directory, $"vanta-{DateTime.Now:yyyyMMdd}.log");
             Cleanup(directory);
-            Info("---- VANTA Player log started ----");
+            Info("---- Aven Video Player log started ----");
         }
         catch
         {

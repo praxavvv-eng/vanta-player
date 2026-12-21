@@ -66,6 +66,15 @@ public partial class App {
  finally {mouse_event(4,0,0,0,UIntPtr.Zero);}
  await Task.Delay(55);
  }
+ [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
+ static uint Pixel(FrameworkElement element)
+ {
+ var pt=element.PointToScreen(new Point(element.ActualWidth*.45,element.ActualHeight*.45));
+ int x=(int)pt.X,y=(int)pt.Y;
+ if(!Mine(WindowFromPoint(((long)y<<32)|(uint)x)))return 0;
+ var dc=GetDC(IntPtr.Zero);
+ try{return GetPixel(dc,x,y)&0xFFFFFF;}finally{ReleaseDC(IntPtr.Zero,dc);}
+ }
  async void RunPlaybackCheck(Window win){
  void Note(string s)=>File.AppendAllText("artifacts/logs/playback.txt",s+"\n");
  void Require(bool ok,string label){if(!ok) throw new InvalidOperationException(label);}
@@ -73,13 +82,30 @@ public partial class App {
  win.Width=960; win.Height=620; win.Left=24; win.Top=28; win.Activate(); await Task.Delay(1100);
  Capture(win,"Home");
  var vm=Services.GetRequiredService<MainViewModel>();
+ var library=Services.GetRequiredService<VantaPlayer.Data.LibraryRepository>();
+ for(int i=1;i<=6;i++){
+ var path=Path.GetFullPath($"artifacts/Along the Coast — A Very Long Episode Name Season 2 Episode {i} - Restored Edition.mp4");
+ if(i!=3) File.Copy("tests/Media/Orbit.mp4",path,true);
+ library.UpsertItem(path);library.RecordPlayStart(path);library.SaveProgress(path,i*325000,3600000,false);
+ }
+ await vm.Home.RefreshLastAsync();await Task.Delay(200);Capture(win,"Continue");
+ var libraryButton=Children(win).OfType<Button>().Single(b=>b.Name=="LibraryButton");
+ await Pointer(libraryButton,.5); await Task.Delay(550);
+ Require(vm.Home.ContinueItems.Count>=6,"History");
+ Capture(win,"Library");
+ win.WindowState=WindowState.Maximized;await Task.Delay(400);Capture(win,"LibraryMax");
+ win.WindowState=WindowState.Normal;await Task.Delay(350);
+ await Pointer(libraryButton,.5);
+
  vm.Home.OpenSettingsCommand.Execute(null);await Task.Delay(700);
  var settings=Services.GetRequiredService<SettingsViewModel>();
  var controls=Children(win).OfType<RadioButton>().Where(b=>b.GroupName=="SettingsNav").ToList();
  Require(controls.Count==6,"Missing categories");
  foreach(var name in new[]{"Audio","Appearance","Playback","Subtitles","Keyboard","Application","Appearance","Playback"}){
  var radio=controls.Single(b=>b.Content?.ToString()==name);
+ long categoryStart=Environment.TickCount64;
  await Pointer(radio,0.45);
+ Note($"input cycle incl. pointer waits {Environment.TickCount64-categoryStart}ms");
  var seen=Children(win).OfType<StackPanel>().Where(c=>c.Name.StartsWith("Sec") && c.IsVisible).Select(c=>c.Name).ToArray();
  Note($"category {name} -> {string.Join(",",seen)}");
  Require(settings.Category==name && seen.SequenceEqual(new[]{"Sec"+name}) && radio.IsChecked==true,"Category switch");
@@ -95,14 +121,29 @@ public partial class App {
  var started=Environment.TickCount64;
  await Services.GetRequiredService<MediaOpener>().OpenPathsAsync(new[]{Path.GetFullPath("tests/Media/Orbit.mp4"), Path.GetFullPath("tests/Media/Orbit.srt")});
  var p=vm.Player;
- for(int i=0;i<100 && !p.IsPlaying;i++) await Task.Delay(400);
+ for(int i=0;i<400 && !p.IsPlaying;i++) await Task.Delay(50);
+ Require(win.WindowState==WindowState.Maximized,"Maximized open");
+ var surface=(FrameworkElement)FindPlayer(win)!.FindName("Overlay");
+ bool Colored(uint pixel)=>pixel>0x040404 && pixel<0xfafafa;
+ for(int i=0;i<160&&!Colored(Pixel(surface));i++)await Task.Delay(25);
+ Require(Colored(Pixel(surface)),"Missing video pixels");
+ Note($"first colored sample {Environment.TickCount64-started}ms");
+ Capture(surface,"Maximized");
  Note($"playing observed {Environment.TickCount64-started}ms working set {Environment.WorkingSet/1048576}MiB");
  await Task.Delay(800);
  Require(p.IsPlaying && p.DurationMs>28000 && p.CanSeek,"Video did not start");
  Note($"playing {p.IsPlaying} {p.DurationMs} seekable {p.CanSeek}");
  var view=FindPlayer(win)!;
  var layer=(FrameworkElement)view.FindName("Overlay");
- p.TogglePlay(); await Task.Delay(450);
+ var picture=(FrameworkElement)view.FindName("Surface");
+ await Pointer(picture,.5); await Task.Delay(750);
+ Require(!p.IsPlaying,"Single click pause");
+ await Pointer(picture,.5); await Pointer(picture,.5);await Task.Delay(700);
+ Require(p.IsFullscreen&&!p.IsPlaying,"Double click fullscreen");
+ await Pointer(picture,.5); await Pointer(picture,.5);await Task.Delay(700);
+ Require(!p.IsFullscreen && win.WindowState==WindowState.Maximized && !p.IsPlaying,"Double click restore");
+ win.WindowState=WindowState.Normal; await Task.Delay(500);
+ Note("Single and double clicks passed");
  var rail=(Slider)view.FindName("SeekSlider");
  await Pointer(rail,.5);await Task.Delay(450);
  Note($"click {p.Engine.TimeMs}");
@@ -137,12 +178,48 @@ public partial class App {
  Capture(layer,"Fullscreen");
  Require(p.IsFullscreen && !p.IsPlaying,"Fullscreen pause");
  Note($"before size {p.Engine.CurrentAudioId} {p.Engine.CurrentSubtitleId} {p.Engine.TimeMs}");
- await p.ResizeCaptions(50);await Task.Delay(1000);
+ async Task Resize(int delta){
+ var watch=System.Diagnostics.Stopwatch.StartNew();
+ var resize=p.ResizeCaptions(delta);int samples=0, blank=0;
+ while(!resize.IsCompleted && watch.ElapsedMilliseconds<12000){
+ if(!Colored(Pixel(layer)))blank++;
+ samples++;
+ await Task.Delay(20);
+ }
+ await resize;
+ Note($"subtitle transition {watch.ElapsedMilliseconds}ms samples {samples} blank {blank}");
+ }
+ await Resize(50);await Task.Delay(350);
  Require(!p.IsPlaying && Math.Abs(p.Engine.TimeMs-6000)<500 && p.Engine.CurrentSubtitleId>=0,"Caption reload");
  Capture(layer,"Resized");
  Note($"after size {p.Engine.CurrentAudioId} {p.Engine.CurrentSubtitleId} {p.Engine.TimeMs} {p.State}");
- p.TogglePlay();await Task.Delay(1300);Capture(layer,"PlayingResized");p.SetSpeed(1.25f);await Task.Delay(4500);
+ p.TogglePlay();await Task.Delay(900);Capture(layer,"PlayingResized");
+ await Resize(-25);
+ Require(p.IsPlaying,"Playing appearance restore");
+ view.ShowPreview(rail.ActualWidth*.15);
+ view.ShowPreview(rail.ActualWidth*.55);
+ view.ShowPreview(rail.ActualWidth*.75);
+ for(int n=0;n<80 && frame.Source==null;n++) await Task.Delay(25);
+ Require(frame.Source!=null && p.IsPlaying,"Active preview");
+ p.SeekTo(1000);
+
  double Opacity()=>((FrameworkElement)view.FindName("ControlsLayer")).Opacity;
+ async Task Hidden(){
+ for(int n=0;n<180 && Opacity()!=0;n++) await Task.Delay(25);
+ Require(Opacity()==0,"Auto-hide");
+ }
+ foreach(var (fx,fy) in new[]{(.5,.5),(.4,.04),(.03,.45),(.97,.5),(.55,.96),(.5,.5)}){
+ await Hidden();
+ var pt=layer.PointToScreen(new Point(layer.ActualWidth*fx,layer.ActualHeight*fy));
+ var watch=System.Diagnostics.Stopwatch.StartNew();
+ SetCursorPos((int)pt.X,(int)pt.Y);
+ while(Opacity()<.9 && watch.ElapsedMilliseconds<900)await Task.Delay(10);
+ Note($"reveal {fx},{fy} {watch.ElapsedMilliseconds}ms");
+ Require(Opacity()>=.9,"Pointer reveal");
+ }
+ p.SeekTo(4000);
+ p.SetSpeed(1.25f);
+ await Hidden();
  long before=p.Engine.TimeMs;
  Note($"controls {((FrameworkElement)view.FindName("ControlsLayer")).Opacity}");
  void KeyPress(System.Windows.Input.Key k) {
@@ -168,7 +245,12 @@ public partial class App {
  Capture(layer,"Hold");
  Note($"hold {p.Engine.Rate} controls {((FrameworkElement)view.FindName("ControlsLayer")).Opacity}");
  } finally { mouse_event(4,0,0,0,UIntPtr.Zero); }
- await Task.Delay(350);Note($"restored {p.Engine.Rate}");
+ var release=System.Diagnostics.Stopwatch.StartNew();
+ while(p.Engine.Rate!=1.25f && release.ElapsedMilliseconds<350)await Task.Delay(1);
+ Note($"restored {p.Engine.Rate} after {release.Elapsed.TotalMilliseconds:F1}ms");
+ var previousPixel=Pixel(layer);
+ while(Pixel(layer)==previousPixel && release.ElapsedMilliseconds<1000) await Task.Delay(10);
+ Note($"post-release pixel change {release.ElapsedMilliseconds}ms changed {Pixel(layer)!=previousPixel}");
  Require(p.Engine.Rate==1.25f,"Restore");
  p.ToggleFullscreenCommand.Execute(null);
  await Task.Delay(500);

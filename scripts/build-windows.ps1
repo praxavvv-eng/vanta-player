@@ -43,7 +43,7 @@ $tests   = Join-Path $root 'tests/VantaPlayer.Tests/VantaPlayer.Tests.csproj'
 if (Test-Path -LiteralPath $art) { Remove-Item -LiteralPath $art -Recurse -Force }
 New-Item -ItemType Directory -Path $logs, $publish, $stage -Force | Out-Null
 
-$version = '4.0.0'
+$version = '5.0.0'
 $props = Get-Content -LiteralPath (Join-Path $root 'Directory.Build.props') -Raw
 if ($props -match '<Version>([^<]+)</Version>') { $version = $Matches[1] }
 
@@ -113,7 +113,7 @@ function Invoke-Native {
 
 $failed = $false
 try {
-    Add-Summary "## Aven $version - Windows build"
+    Add-Summary "## Aven Video Player $version - Windows build"
 
     # ---- environment
     [void](Invoke-Native 'Environment' 'environment' { dotnet --info })
@@ -243,10 +243,10 @@ try {
     Set-Stage 'Native files' 'passed' ("LibVLC plugins: {0} files; app folder {1} MB" -f $pluginCount, $pubMb)
 
     # ---- portable zip
-    $portable = Join-Path $stage 'VANTA-Portable'
+    $portable = Join-Path $stage 'Aven Video Player'
     Copy-Item -LiteralPath $publish -Destination $portable -Recurse
     $portableReadme = @"
-Aven $version - portable edition
+Aven Video Player $version - portable edition
 =======================================
 1. Extract this whole folder anywhere (for example your Desktop).
 2. Double-click VantaPlayer.exe.
@@ -281,18 +281,39 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
         # Run only on the disposable Windows runner, never over an existing user install.
         $check = Join-Path $stage 'installed'
         if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') {
-            $previous = Join-Path $stage 'v3-setup.exe'
-            Invoke-WebRequest 'https://github.com/praxavvv-eng/vanta-player/releases/download/v3.0.0-rc.2/VANTA-3.0.0-rc.2-Windows-x64-Setup.exe' -OutFile $previous
-            if ((Get-FileHash $previous).Hash -ne 'D5264EF9A3BC679632D3B64390937A33E240731CD05D5648A036573D22860800') { throw 'Unexpected previous setup digest' }
-            $old = Start-Process $previous -ArgumentList "/VERYSILENT /CURRENTUSER /NOICONS /NORESTART /TASKS=`"`" /DIR=`"$check`"" -Wait -PassThru
-            if ($old.ExitCode -or !(Test-Path (Join-Path $check 'VantaPlayer.exe'))) {throw 'V3 installation failed'}
-            Write-Host 'Verified RC2 baseline installed'
+            $fresh = Start-Process $setupExe -ArgumentList "/VERYSILENT /CURRENTUSER /NORESTART /TASKS=desktopicon,fileassoc,audioassoc /DIR=`"$check`"" -PassThru -Wait
+            if ($fresh.ExitCode) { throw 'Clean install failed' }
+            function Confirm-AvenInstall {
+                $binary = Join-Path $check 'VantaPlayer.exe'
+                $meta = (Get-Item $binary).VersionInfo
+                if ($meta.FileDescription -ne 'Aven Video Player' -or $meta.ProductName -ne 'Aven Video Player' -or $meta.FileMajorPart -ne 5) {throw "Incorrect metadata $meta"}
+                $shortcut = Join-Path ([Environment]::GetFolderPath('Programs')) 'Aven Video Player.lnk'
+                if (!(Test-Path $shortcut)) {throw 'Missing Start shortcut'}
+                $shell = New-Object -ComObject WScript.Shell
+                if ($shell.CreateShortcut($shortcut).TargetPath -ne $binary) {throw 'Wrong shortcut target'}
+                if ((Get-ItemPropertyValue 'HKCU:\Software\Classes\Applications\VantaPlayer.exe' FriendlyAppName) -ne 'Aven Video Player') {throw 'Open With name'}
+                if (!(Test-Path 'HKCU:\Software\Classes\VantaPlayer.Video\shell\open\command')) {throw 'Missing association'}
+                $icon = [System.Drawing.Icon]::ExtractAssociatedIcon($binary)
+                if (!$icon) {throw 'Missing executable icon'}
+                $icon.Dispose()
+                Write-Host 'Installed Aven Video Player 5 metadata, icon, associations and shortcut checked'
+            }
+            Confirm-AvenInstall
+            $clean = Start-Process (Join-Path $check 'unins000.exe') -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+            if ($clean.ExitCode) {throw 'Clean uninstall failed'}
+            $previous = Join-Path $stage 'v4-setup.exe'
+            Invoke-WebRequest 'https://github.com/praxavvv-eng/vanta-player/releases/download/v4.0.0-rc.1/Aven-4.0.0-rc.1-Windows-x64-Setup.exe' -OutFile $previous
+            if ((Get-FileHash $previous).Hash -ne '7E3AD371BB31F4F8ACC621E3C59873A872265C046008DD6172070B296A6E0783') { throw 'Unexpected previous setup digest' }
+            $old = Start-Process $previous -ArgumentList "/VERYSILENT /CURRENTUSER /NORESTART /TASKS=desktopicon,fileassoc,audioassoc /DIR=`"$check`"" -Wait -PassThru
+            if ($old.ExitCode -or !(Test-Path (Join-Path $check 'VantaPlayer.exe'))) {throw 'V4 installation failed'}
+            Write-Host 'Verified V4 baseline installed'
         }
-        $setup = Start-Process $setupExe -ArgumentList "/VERYSILENT /CURRENTUSER /NOICONS /NORESTART /TASKS=`"`" /DIR=`"$check`"" -PassThru -Wait
+        $setup = Start-Process $setupExe -ArgumentList "/VERYSILENT /CURRENTUSER /NORESTART /TASKS=desktopicon,fileassoc,audioassoc /DIR=`"$check`"" -PassThru -Wait
         if ($setup.ExitCode) { throw "Installer failed with $($setup.ExitCode)" }
+        if ($env:RUNNER_ENVIRONMENT -eq 'github-hosted') { Confirm-AvenInstall }
         $extracted = Join-Path $stage 'extracted'
         [IO.Compression.ZipFile]::ExtractToDirectory($portableZip, $extracted)
-        foreach ($folder in @($check, (Join-Path $extracted 'VANTA-Portable'))) {
+        foreach ($folder in @($check, (Join-Path $extracted 'Aven Video Player'))) {
             foreach ($dep in @('VantaPlayer.exe','coreclr.dll','libvlc/win-x64/libvlc.dll','e_sqlite3.dll')) {
                 $original = (Get-FileHash (Join-Path $publish $dep)).Hash
                 if ((Get-FileHash (Join-Path $folder $dep)).Hash -ne $original) { throw "Mismatch in $dep" }
@@ -305,7 +326,8 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
                     if ($player.HasExited) { throw 'Unexpected exit' }
                     if ($player.MainWindowHandle.ToInt64() -and $player.Responding -and $n -ge 7) { break }
                 }
-                if ($n -ge 45) { throw 'VANTA launch failed' }
+                if ($n -ge 45) { throw 'Aven launch failed' }
+                if ($player.MainWindowTitle -ne 'Aven Video Player') {throw "Window title: $($player.MainWindowTitle)"}
             } finally {
                 if (!$player.HasExited) {
                     [void]$player.CloseMainWindow()
@@ -337,10 +359,10 @@ Keep the 'libvlc' folder next to VantaPlayer.exe; it contains the video engine.
     $problems = New-Object System.Collections.Generic.List[string]
     try {
         Assert-OutputFile $portableZip (20MB)
-        $miss = Test-ZipContains -ZipPath $portableZip -Prefix 'VANTA-Portable/' -Required @(
+        $miss = Test-ZipContains -ZipPath $portableZip -Prefix 'Aven Video Player/' -Required @(
             'VantaPlayer.exe', 'VantaPlayer.dll', 'libvlc/win-x64/libvlc.dll', 'libvlc/win-x64/libvlccore.dll', 'README-PORTABLE.txt', 'THIRD-PARTY-LICENSES.md')
         foreach ($m in $miss) { $problems.Add("Portable ZIP is missing $m") }
-        $pluginsInZip = Get-ZipEntryCount -ZipPath $portableZip -UnderPrefix 'VANTA-Portable/libvlc/win-x64/plugins/'
+        $pluginsInZip = Get-ZipEntryCount -ZipPath $portableZip -UnderPrefix 'Aven Video Player/libvlc/win-x64/plugins/'
         if ($pluginsInZip -lt 100) { $problems.Add("Portable ZIP contains only $pluginsInZip VLC plugin files") }
     }
     catch { $problems.Add($_.Exception.Message) }

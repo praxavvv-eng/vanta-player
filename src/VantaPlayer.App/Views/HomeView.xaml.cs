@@ -52,7 +52,7 @@ public partial class HomeView : UserControl
 
         menu.Items.Add(new Separator());
         menu.Items.Add(Item("Show in folder", () => vm.ShowInExplorerCommand.Execute(item)));
-        menu.Items.Add(Item("Remove from VANTA", () => vm.RemoveItemCommand.Execute(item)));
+        menu.Items.Add(Item("Remove from Aven Video Player", () => vm.RemoveItemCommand.Execute(item)));
         card.ContextMenu = menu;
     }
 

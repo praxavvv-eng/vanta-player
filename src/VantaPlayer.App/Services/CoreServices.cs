@@ -31,6 +31,7 @@ public sealed class Navigator
 public sealed class SettingsService
 {
     private readonly SettingsRepository _repo;
+    private Task _pendingSave = Task.CompletedTask;
     private readonly DispatcherTimer _saveTimer;
 
     public AppSettings Current { get; }
@@ -42,9 +43,18 @@ public sealed class SettingsService
         _repo = repo;
         Current = repo.Load();
         Sanitize(Current);
+        // V4 serialized false even when the option was never touched. Migrate just this
+        // obsolete default once. Subsequent explicit choices always survive a restart.
+        if (Current.PointerDefaultsVersion < 5)
+        {
+            Current.PointerDefaultsVersion = 5;
+            Current.RevealAnywhere = true;
+        }
         Shortcuts = ShortcutMap.FromOverrides(Current.Shortcuts);
         _saveTimer = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(600) };
-        _saveTimer.Tick += (_, _) => { _saveTimer.Stop(); _repo.Save(Current); };
+        _saveTimer.Tick += (_, _) => { _saveTimer.Stop();
+            var snapshot = SettingsRepository.Snapshot(Current);
+            _pendingSave = _pendingSave.ContinueWith(_ => _repo.SaveSnapshot(snapshot), TaskScheduler.Default); };
     }
 
     public void NotifyChanged()
@@ -69,6 +79,7 @@ public sealed class SettingsService
     public void Flush()
     {
         _saveTimer.Stop();
+        _pendingSave.GetAwaiter().GetResult();
         _repo.Save(Current);
     }
 
@@ -181,7 +192,7 @@ public sealed class WindowService
     public void RaiseFullscreenChanged(bool on) => FullscreenChanged?.Invoke(on);
 
     /// <summary>
-    /// True when any VANTA window has focus. The video overlay is a separate window, so clicking the picture
+    /// True when any Aven Video Player window has focus. The video overlay is a separate window, so clicking the picture
     /// "deactivates" the main window even though the app is still in front; only a real loss of focus counts.
     /// </summary>
     public static bool IsAppActive()

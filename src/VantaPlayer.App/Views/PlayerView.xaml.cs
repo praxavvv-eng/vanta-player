@@ -28,11 +28,17 @@ public partial class PlayerView : UserControl
     private readonly DispatcherTimer _hideTimer = new() { Interval = TimeSpan.FromMilliseconds(200) };
     private readonly DispatcherTimer _holdTimer = new();
     private readonly DispatcherTimer _holdWatchdog = new() { Interval = TimeSpan.FromMilliseconds(150) };
-    private readonly DispatcherTimer _clickTimer = new() { Interval = TimeSpan.FromMilliseconds(260) };
+    private readonly DispatcherTimer _clickTimer = new() { Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime()) };
 
     private DateTime _lastActivity = DateTime.UtcNow;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern uint GetDoubleClickTime();
     private Point _lastMouse;
-    private bool _controlsVisible = true;
+    private Point _pressOrigin;
+    [System.Runtime.InteropServices.DllImport("user32.dll")]
+    private static extern bool GetCursorPos(out System.Drawing.Point position);
+    private Point ScreenPointer() => GetCursorPos(out var p) ? new Point(p.X,p.Y) : _lastMouse;
+    private bool _controlsVisible => ControlsLayer.IsHitTestVisible;
     private bool _pressing, _holdFired, _ignoreUp;
     private bool _scrubbing, _tabNavigation;
     private readonly DispatcherTimer _flashTimer = new() { Interval = TimeSpan.FromMilliseconds(460) };
@@ -142,8 +148,11 @@ public partial class PlayerView : UserControl
         _vm.PropertyChanged -= OnVmPropertyChanged;
         _vm.PropertyChanged += OnVmPropertyChanged;
         _attached = true;
+        _lastMouse = ScreenPointer();
 
         var owner = _vm;
+        owner.CoverFrame -= CoverFrame;
+        owner.CoverFrame += CoverFrame;
         owner.CaptionSurface -= AttachCaptionSurface;
         owner.CaptionSurface += AttachCaptionSurface;
         if (!owner.Engine.IsInitialized)
@@ -175,6 +184,12 @@ public partial class PlayerView : UserControl
         // Give the native surface a moment to get its window handle before starting playback.
         _ = Dispatcher.BeginInvoke(() => { if (_attached) _vm?.OnViewReady(); }, DispatcherPriority.Background);
         // Do not animate the native video surface.
+    }
+
+    private void CoverFrame(ImageSource? image)
+    {
+        Still.Source = image;
+        FrameCover.Visibility = image == null ? Visibility.Collapsed : Visibility.Visible;
     }
 
     private void AttachCaptionSurface(bool attach)
@@ -239,10 +254,12 @@ public partial class PlayerView : UserControl
         HidePreview(true);
         RestoreMini();
         _attached = false;
-        if (_vm != null) _vm.CaptionSurface -= AttachCaptionSurface;
+        if (_vm != null) { _vm.CaptionSurface -= AttachCaptionSurface; _vm.CoverFrame -= CoverFrame; }
+        CoverFrame(null);
         _flashTimer.Stop();
         _jumpTimer.Stop();
         _hideTimer.Stop();
+        Overlay.Cursor = null;
         if (_vm != null) _vm.PropertyChanged -= OnVmPropertyChanged;
         _holdTimer.Stop();
         _holdWatchdog.Stop();
@@ -303,8 +320,12 @@ public partial class PlayerView : UserControl
     {
         switch (e.PropertyName)
         {
+            case nameof(PlayerViewModel.State):
+                if (_vm?.State is VantaPlayer.Core.Models.PlaybackState.Opening or VantaPlayer.Core.Models.PlaybackState.Stopped or VantaPlayer.Core.Models.PlaybackState.Ended or VantaPlayer.Core.Models.PlaybackState.Error)
+                    HidePreview(true);
+                break;
             case nameof(PlayerViewModel.CurrentPath):
-                RestoreMini();
+                if (_vm?.CurrentPath is string next && MediaFileTypes.IsAudio(next)) RestoreMini();
                 HidePreview(true);
                 goto case nameof(PlayerViewModel.IsFullscreen);
             case nameof(PlayerViewModel.ActiveFlyout) when _mini != null && _vm?.ActiveFlyout.Length > 0:
@@ -356,9 +377,11 @@ public partial class PlayerView : UserControl
         if (!_scrubbing) SeekSlider.Value = Math.Min(max, _vm.PositionMs);
     }
 
+    private double _previewAspect;
     private readonly FramePreview _frames = new();
     private void HidePreview(bool clear = false)
     {
+        if (clear) _previewAspect = 0;
         _frames.Cancel(clear);
         PreviewFrame.Source = null;
         PreviewCard.Visibility = Visibility.Collapsed;
@@ -374,7 +397,15 @@ public partial class PlayerView : UserControl
         Canvas.SetTop(PreviewCard, Math.Max(0, pt.Y - 174));
         PreviewCard.Visibility = Visibility.Visible;
         if (_settings.Current.SeekPreviews && !_vm.IsAudioOnly)
-            _ = _frames.Request(path, time, frame => PreviewFrame.Source = frame);
+        {
+            if (_previewAspect == 0)
+            {
+                var (width, height) = _vm.Engine.GetVideoSize();
+                if (width <= 0 || height <= 0) return;
+                _previewAspect = (double)width / height;
+            }
+            _ = _frames.Request(path, time, frame => PreviewFrame.Source = frame, _previewAspect);
+        }
     }
 
     private void PreviewAt(double x)
@@ -436,10 +467,12 @@ public partial class PlayerView : UserControl
     {
         if (open)
         {
-            Motion.Show(flyout, 145, 4);
+            flyout.IsHitTestVisible = true;
+            Motion.Show(flyout, 125, 3);
         }
         else if (flyout.Visibility == Visibility.Visible)
         {
+            flyout.IsHitTestVisible = false;
             if (animate) Motion.Hide(flyout, 120); else flyout.Visibility = Visibility.Collapsed;
         }
     }
@@ -463,11 +496,10 @@ public partial class PlayerView : UserControl
     {
         if (!OverlayPolicy.Reveal(reason, _vm?.IsFullscreen == true, edge, _settings.Current.RevealAnywhere, _pressing || _holdFired)) return;
         Ping();
-        if (!_controlsVisible)
+        if (!ControlsLayer.IsHitTestVisible)
         {
-            _controlsVisible = true;
             ControlsLayer.IsHitTestVisible = true;
-            Motion.FadeTo(ControlsLayer, 1, 160);
+            Motion.FadeTo(ControlsLayer, 1, 120);
         }
         Overlay.Cursor = null;
     }
@@ -477,17 +509,16 @@ public partial class PlayerView : UserControl
         if (!_controlsVisible) return;
         if (ControlsLayer.IsKeyboardFocusWithin) Overlay.Focus();
         HidePreview();
-        _controlsVisible = false;
         ControlsLayer.IsHitTestVisible = false;
-        Motion.FadeTo(ControlsLayer, 0, 170);
+        Motion.FadeTo(ControlsLayer, 0, 145);
         Overlay.Cursor = Cursors.None;
     }
 
     private void OnHideTick(object? sender, EventArgs e)
     {
-        if (_vm == null || !_controlsVisible) return;
+        if (!_attached || _vm == null || !_controlsVisible) return;
         bool keepVisible = !_vm.IsPlaying || _vm.IsAudioOnly || _vm.HasError || !string.IsNullOrEmpty(_vm.ActiveFlyout)
-                           || (ControlsLayer.IsKeyboardFocusWithin && KeyboardNavigation.GetIsTabStop(Keyboard.FocusedElement as DependencyObject ?? Overlay) && _tabNavigation) || _scrubbing || BottomPanel.IsMouseOver || TopBar.IsMouseOver;
+                           || (ControlsLayer.IsKeyboardFocusWithin && KeyboardNavigation.GetIsTabStop(Keyboard.FocusedElement as DependencyObject ?? Overlay) && _tabNavigation) || _scrubbing || Mouse.Captured is Slider;
         if (keepVisible) { Ping(); return; }
         if ((DateTime.UtcNow - _lastActivity).TotalSeconds >= _settings.Current.AutoHideSeconds) HideControls();
     }
@@ -495,10 +526,16 @@ public partial class PlayerView : UserControl
     private void Overlay_PreviewMouseMove(object sender, MouseEventArgs e)
     {
         var p = e.GetPosition(Overlay);
-        if (e.LeftButton == MouseButtonState.Pressed && !_scrubbing) return;
+        var screen = ScreenPointer();
+        if (e.LeftButton == MouseButtonState.Pressed && !_scrubbing)
+        {
+            if (_pressing && !_holdFired && (Math.Abs(p.X - _pressOrigin.X) > SystemParameters.MinimumHorizontalDragDistance ||
+                Math.Abs(p.Y - _pressOrigin.Y) > SystemParameters.MinimumVerticalDragDistance)) EndPress(false);
+            return;
+        }
         // Ignore tiny jitter and synthetic moves caused by layout changes.
-        if (!Timeline.Reveal(_pressing, _holdFired, p.X - _lastMouse.X, p.Y - _lastMouse.Y)) return;
-        _lastMouse = p;
+        if (!Timeline.Reveal(_pressing, _holdFired, screen.X - _lastMouse.X, screen.Y - _lastMouse.Y)) return;
+        _lastMouse = screen;
         ShowControls(Intent.Pointer, p.Y >= Overlay.ActualHeight - 86);
     }
 
@@ -507,7 +544,8 @@ public partial class PlayerView : UserControl
     private void Surface_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_vm == null) return;
-        _lastMouse = e.GetPosition(Overlay);
+        _pressOrigin = e.GetPosition(Overlay);
+        _lastMouse = ScreenPointer();
         Overlay.Focus();
 
         if (!string.IsNullOrEmpty(_vm.ActiveFlyout))
@@ -517,7 +555,7 @@ public partial class PlayerView : UserControl
             _ignoreUp = true;
             return;
         }
-        if (e.ClickCount >= 2 && _clickTimer.IsEnabled)
+        if (e.ClickCount % 2 == 0 && _clickTimer.IsEnabled)
         {
             _clickTimer.Stop();
             _ignoreUp = true;
@@ -559,7 +597,7 @@ public partial class PlayerView : UserControl
         _holdTimer.Stop();
         _holdWatchdog.Stop();
         bool wasPressing = _pressing;
-        if (wasPressing) _lastMouse = Mouse.GetPosition(Overlay);
+        if (wasPressing && Overlay.IsLoaded) _lastMouse = ScreenPointer();
         _pressing = false;
         if (Surface.IsMouseCaptured) Surface.ReleaseMouseCapture();
 
@@ -575,6 +613,7 @@ public partial class PlayerView : UserControl
         {
             // A short press is a click: wait briefly in case it becomes a double-click.
             _clickTimer.Stop();
+            _clickTimer.Interval = TimeSpan.FromMilliseconds(GetDoubleClickTime());
             _clickTimer.Start();
         }
     }
