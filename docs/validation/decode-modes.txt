@@ -1,0 +1,13 @@
+engine at 2337ms
+Software bench-1920x1080.mp4 1402->5153 Playing hold True 2 restored 1.25 after 0.2ms visible 114 lost 0
+Software bench-3840x2160.mp4 1404->5156 Playing hold True 2 restored 1.25 after 0.3ms visible 115 lost 0
+Software five-hevc.mkv 1334->4900 Playing hold True 2 restored 1.25 after 0.5ms visible 137 lost 0
+Software Orbit.mkv 1286->4764 Playing hold True 2 restored 1.25 after 0.4ms visible 115 lost 0
+HardwareD3D11 bench-1920x1080.mp4 1153->4901 Playing hold True 2 restored 1.25 after 0.6ms visible 109 lost 0
+HardwareD3D11 bench-3840x2160.mp4 1154->4907 Playing hold True 2 restored 1.25 after 0.2ms visible 108 lost 0
+HardwareD3D11 five-hevc.mkv 1133->4670 Playing hold True 2 restored 1.25 after 0.2ms visible 128 lost 0
+HardwareD3D11 Orbit.mkv 1316->4799 Playing hold True 2 restored 1.25 after 2.0ms visible 116 lost 0
+Auto bench-1920x1080.mp4 905->4902 Playing hold True 2 restored 1.25 after 0.2ms visible 110 lost 0
+Auto bench-3840x2160.mp4 1153->4903 Playing hold True 2 restored 1.25 after 0.1ms visible 103 lost 0
+Auto five-hevc.mkv 1267->4767 Playing hold True 2 restored 1.25 after 0.2ms visible 137 lost 0
+Auto Orbit.mkv 1316->4800 Playing hold True 2 restored 1.25 after 0.2ms visible 118 lost 0

@@ -605,7 +605,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
 
     private void ApplyState(PlaybackState s)
     {
-        if (_disposed) return;
+        if (_disposed || (HasError && s == PlaybackState.Stopped)) return;
         State = s;
         IsPlaying = s == PlaybackState.Playing;
         if (s == PlaybackState.Opening) IsBusy = true;

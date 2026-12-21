@@ -1,4 +1,4 @@
-# Aven Video Player 5.0 RC1 validation
+# Aven Video Player 5.0 RC2 validation
 
 This is a personal-use Windows x64 candidate. Development started from 6f37b15 on both main and dev/aven-4. The V4 installer was built from 7d86c46. The [previous release](https://github.com/praxavvv-eng/vanta-player/releases/tag/v4.0.0-rc.1) remains available.
 
@@ -38,6 +38,14 @@ A maximized [16-open sequence](docs/validation/switches.txt) alternated 1080p, 4
 In a separate [32-open diagnostic run](docs/validation/diagnostic.txt) with VLC statistics enabled, one 4K sample showed no displayed frames and a zero clock. Subsequent opens worked. The counters recorded no lost pictures, which cannot rule out stalls. A [two-hour generated timeline](docs/validation/long-seeks.txt) made from a loop of Orbit confirmed the last target of six rapid three-seek groups, including the final seconds. It was only played for short intervals.
 
 [Windows interaction log](docs/validation/windows-v5.txt)
+
+A [32-open repeat](docs/validation/repeat-switches.txt) measured both ends of each clock interval. All advanced by at least 1996 ms and VLC reported 1933 displayed pictures in total. The earlier stall did not recur. [Additional rate trials](docs/validation/decode-modes.txt) covered software, D3D11 preference and automatic decoding. All 12 restored 1.25× after 2× within 2 ms by the native rate readback. A decoder preference does not prove which device handled every frame. These early V5 runs preceded the RC2 end-of-media correction.
+
+A thin light strip was visible at the top of two fullscreen subtitle captures in one hosted run. Other runs including the RC1 tag showed black letterboxing in that region. The cause is unconfirmed. A center-pixel probe cannot exclude edge artifacts.
+
+## RC2 recovery
+
+Local [error recovery results](docs/validation/recovery.txt) cover a mislabeled text file, an empty file and a truncated MP4. All three now show an error without remaining busy. Opening a valid video afterward succeeded in every case.
 
 ## Remaining checks
 

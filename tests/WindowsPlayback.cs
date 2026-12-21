@@ -294,6 +294,23 @@ public partial class App {
  for(int n=0;n<60 && (!p.IsPlaying || p.Engine.CurrentPath!=clip);n++)await Task.Delay(100);
  Require(p.CurrentPath==clip && p.Engine.CurrentPath==clip && p.IsPlaying,"Previous episode");
  Note("Rapid switch and next/previous passed");
+ var bad=Path.GetFullPath("artifacts/Unreadable movie.mp4");
+ File.WriteAllText(bad,"corrupt media fixture");
+ p.OpenQueueAndStart(new[]{bad,clip},0);
+ for(int n=0;n<100&&!p.HasError;n++)await Task.Delay(50);
+ Require(p.HasError && p.CurrentPath==bad && !p.IsPlaying,"Unreadable file must not complete or advance");
+ await p.NextAsync();
+ for(int n=0;n<100&&(!p.IsPlaying || p.Engine.CurrentPath!=clip || p.Engine.TimeMs<200);n++)await Task.Delay(50);
+ Require(p.IsPlaying && p.Engine.CurrentPath==clip && !p.HasError && p.Engine.TimeMs>=200,"Recover after invalid media");
+ Note("Invalid input and recovery passed");
+ store.Current.AutoPlayNext=true;
+ p.OpenQueueAndStart(new[]{second,clip},0);
+ for(int n=0;n<100&&(!p.IsPlaying||p.Engine.CurrentPath!=second||!p.CanSeek);n++)await Task.Delay(50);
+ Require(p.Engine.CurrentPath==second && p.IsPlaying && p.CanSeek,"Auto-advance setup");
+ p.SeekTo(p.DurationMs-1400);
+ for(int n=0;n<140&&(!p.IsPlaying||p.Engine.CurrentPath!=clip||p.Engine.TimeMs<200);n++)await Task.Delay(50);
+ Require(p.Engine.CurrentPath==clip && p.IsPlaying && !p.HasError,"Normal episode did not advance");
+ Note("Automatic episode advance passed");
  Note("PASS");
  }catch(Exception ex){Note(ex.ToString());}finally{win.Close();}
  }

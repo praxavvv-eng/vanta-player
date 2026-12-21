@@ -1,6 +1,10 @@
-# Aven Video Player 5.0 RC1 for Windows x64
+# Aven Video Player 5.0 RC2 for Windows x64
 
 Close the previous player and run the **Setup.exe** in this release. Keep the existing installation folder. You can also extract the entire **Portable.zip** to a new folder and run **VantaPlayer.exe**. Both packages include .NET and VLC. Both use your existing local settings and library. The installer is unsigned.
+
+## RC2 correction
+
+Choose this build over RC1. A damaged MP4 could appear to finish immediately, mark the item as watched or skip to another video. The player now reports a playback error and lets you select another file.
 
 ## What changed
 

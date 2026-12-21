@@ -1,0 +1,68 @@
+engine at 2258ms
+elapsed 3027ms clock 153->2401 Playing
+pass 1 bench-1920x1080.mp4 Maximized 2401ms WS 653 private 581 MiB decoded 169 visible 58 lost 0
+elapsed 2885ms clock 153->2407 Playing
+pass 1 bench-3840x2160.mp4 Maximized 2407ms WS 1195 private 1122 MiB decoded 165 visible 52 lost 0
+elapsed 2928ms clock 36->2439 Playing
+pass 1 five-hevc.mkv Maximized 2439ms WS 590 private 514 MiB decoded 211 visible 73 lost 0
+elapsed 3483ms clock 244->2361 Playing
+pass 1 Orbit.mkv Maximized 2361ms WS 581 private 514 MiB decoded 169 visible 65 lost 0
+elapsed 2861ms clock 154->2403 Playing
+pass 2 bench-1920x1080.mp4 Maximized 2403ms WS 706 private 624 MiB decoded 165 visible 52 lost 0
+elapsed 2813ms clock 154->2154 Playing
+pass 2 bench-3840x2160.mp4 Maximized 2154ms WS 1201 private 1122 MiB decoded 155 visible 52 lost 0
+elapsed 2813ms clock 100->2234 Playing
+pass 2 five-hevc.mkv Maximized 2234ms WS 617 private 537 MiB decoded 199 visible 67 lost 0
+elapsed 3339ms clock 244->2361 Playing
+pass 2 Orbit.mkv Maximized 2361ms WS 603 private 537 MiB decoded 169 visible 66 lost 0
+elapsed 2815ms clock 156->2403 Playing
+pass 3 bench-1920x1080.mp4 Maximized 2403ms WS 667 private 585 MiB decoded 169 visible 58 lost 0
+elapsed 2824ms clock 159->2403 Playing
+pass 3 bench-3840x2160.mp4 Maximized 2403ms WS 1202 private 1123 MiB decoded 167 visible 58 lost 0
+elapsed 2821ms clock 100->2234 Playing
+pass 3 five-hevc.mkv Maximized 2234ms WS 605 private 524 MiB decoded 197 visible 67 lost 0
+elapsed 3395ms clock 244->2638 Playing
+pass 3 Orbit.mkv Maximized 2638ms WS 595 private 526 MiB decoded 183 visible 73 lost 0
+elapsed 2822ms clock 156->2404 Playing
+pass 4 bench-1920x1080.mp4 Maximized 2404ms WS 716 private 633 MiB decoded 167 visible 58 lost 0
+elapsed 2833ms clock 158->2157 Playing
+pass 4 bench-3840x2160.mp4 Maximized 2157ms WS 1196 private 1116 MiB decoded 153 visible 46 lost 0
+elapsed 2790ms clock 101->2233 Playing
+pass 4 five-hevc.mkv Maximized 2233ms WS 613 private 535 MiB decoded 197 visible 66 lost 0
+elapsed 3348ms clock 244->2360 Playing
+pass 4 Orbit.mkv Maximized 2360ms WS 596 private 528 MiB decoded 169 visible 66 lost 0
+elapsed 2845ms clock 155->2152 Playing
+pass 5 bench-1920x1080.mp4 Maximized 2152ms WS 733 private 649 MiB decoded 153 visible 46 lost 0
+elapsed 2865ms clock 158->2404 Playing
+pass 5 bench-3840x2160.mp4 Maximized 2404ms WS 1220 private 1140 MiB decoded 169 visible 58 lost 0
+elapsed 2806ms clock 135->2268 Playing
+pass 5 five-hevc.mkv Maximized 2268ms WS 598 private 517 MiB decoded 199 visible 68 lost 0
+elapsed 3382ms clock 244->2360 Playing
+pass 5 Orbit.mkv Maximized 2360ms WS 588 private 519 MiB decoded 169 visible 66 lost 0
+elapsed 2817ms clock 157->2404 Playing
+pass 6 bench-1920x1080.mp4 Maximized 2404ms WS 725 private 643 MiB decoded 165 visible 52 lost 0
+elapsed 2860ms clock 158->2406 Playing
+pass 6 bench-3840x2160.mp4 Maximized 2406ms WS 1204 private 1124 MiB decoded 167 visible 58 lost 0
+elapsed 2831ms clock 134->2267 Playing
+pass 6 five-hevc.mkv Maximized 2267ms WS 617 private 537 MiB decoded 201 visible 68 lost 0
+elapsed 3393ms clock 244->2638 Playing
+pass 6 Orbit.mkv Maximized 2638ms WS 607 private 538 MiB decoded 183 visible 73 lost 0
+elapsed 2787ms clock 156->2153 Playing
+pass 7 bench-1920x1080.mp4 Maximized 2153ms WS 725 private 643 MiB decoded 165 visible 52 lost 0
+elapsed 2815ms clock 158->2154 Playing
+pass 7 bench-3840x2160.mp4 Maximized 2154ms WS 1207 private 1126 MiB decoded 157 visible 52 lost 0
+elapsed 2826ms clock 100->2233 Playing
+pass 7 five-hevc.mkv Maximized 2233ms WS 629 private 552 MiB decoded 197 visible 66 lost 0
+elapsed 3394ms clock 244->2360 Playing
+pass 7 Orbit.mkv Maximized 2360ms WS 616 private 546 MiB decoded 169 visible 66 lost 0
+elapsed 2861ms clock 154->2154 Playing
+pass 8 bench-1920x1080.mp4 Maximized 2154ms WS 739 private 669 MiB decoded 153 visible 46 lost 0
+elapsed 2844ms clock 156->2154 Playing
+pass 8 bench-3840x2160.mp4 Maximized 2154ms WS 1231 private 1151 MiB decoded 155 visible 52 lost 0
+elapsed 2788ms clock 100->2234 Playing
+pass 8 five-hevc.mkv Maximized 2234ms WS 634 private 552 MiB decoded 197 visible 67 lost 0
+elapsed 3361ms clock 244->2361 Playing
+pass 8 Orbit.mkv Maximized 2361ms WS 620 private 551 MiB decoded 169 visible 66 lost 0
+before exit Paused 7956 position 7956
+engine at 1223ms
+resume 8002 seek interval 13 reveal False

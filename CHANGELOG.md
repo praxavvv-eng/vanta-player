@@ -1,3 +1,7 @@
+# 5.0.0 RC2
+
+The player now reports a damaged file when the decoder ends immediately without a duration or clock activity. This prevents accidental completion, replay loops and unwanted episode advancement. The Windows test covers failure, manual recovery and normal automatic advancement.
+
 # 5.0.0 RC1
 
 Aven Video Player opens videos maximized, reveals controls on movement anywhere by default and uses the Windows double-click interval. This revision updates populated history, queued writes, rate restoration, thumbnail reuse and subtitle renderer transitions. The existing installation and profile identities are retained.

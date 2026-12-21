@@ -201,6 +201,9 @@ public sealed class VlcEngine : IDisposable
     private int _rateSerial;
     private Action WireEvents(MediaPlayer p, int session)
     {
+        // Some demuxers emit Playing, EndReached, Stopped for malformed input
+        // without ever reporting a duration or advancing the media clock.
+        int hasTimeline = 0;
         bool Live() => session == Session && ReferenceEquals(p, _queue.Current);   // ignore anything from a replaced player
 
         EventHandler<EventArgs> opening = (_, _) => { if (Live()) SetState(PlaybackState.Opening); };
@@ -210,6 +213,11 @@ public sealed class VlcEngine : IDisposable
         EventHandler<EventArgs> ended = (_, _) =>
         {
             if (!Live()) return;
+            if (Volatile.Read(ref hasTimeline) == 0)
+            {
+                Fail(FriendlyErrors.CantPlay);
+                return;
+            }
             SetState(PlaybackState.Ended);
             EndReached?.Invoke();
         };
@@ -219,8 +227,18 @@ public sealed class VlcEngine : IDisposable
             SetState(PlaybackState.Error);
             ErrorOccurred?.Invoke(FriendlyErrors.CantPlay);
         };
-        EventHandler<MediaPlayerTimeChangedEventArgs> time = (_, e) => { if (Live()) TimeChanged?.Invoke(e.Time); };
-        EventHandler<MediaPlayerLengthChangedEventArgs> length = (_, e) => { if (Live()) LengthChanged?.Invoke(e.Length); };
+        EventHandler<MediaPlayerTimeChangedEventArgs> time = (_, e) =>
+        {
+            if (!Live()) return;
+            if (e.Time > 0) Volatile.Write(ref hasTimeline, 1);
+            TimeChanged?.Invoke(e.Time);
+        };
+        EventHandler<MediaPlayerLengthChangedEventArgs> length = (_, e) =>
+        {
+            if (!Live()) return;
+            if (e.Length > 0) Volatile.Write(ref hasTimeline, 1);
+            LengthChanged?.Invoke(e.Length);
+        };
         EventHandler<MediaPlayerBufferingEventArgs> buffering = (_, e) => { if (Live()) Buffering?.Invoke(e.Cache); };
         EventHandler<EventArgs> tracks = (_, _) => { if (Live()) TracksMayHaveChanged?.Invoke(); };
 
