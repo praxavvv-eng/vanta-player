@@ -1,4 +1,4 @@
-# Aven 4 user guide
+# Aven Video Player 5 user guide
 
 Use the Home shortcut for a recent title. Under Playback, set the arrow and button interval, video previews, mini-player pinning and episode notice. Hover over a timeline for a timestamp and an approximate image. Use More → Mini-player to keep watching in a small window. Drag the top edge to move it. Restore or Escape returns to the original window.
 
@@ -21,7 +21,7 @@ MP3, FLAC, WAV, AAC, AC3/EAC3, DTS, OGG, OPUS, M4A and MKA play on their own wit
 Open Subtitles and choose −, + or Reset. Changes are grouped before a brief reload. Use Subtitle appearance for advanced options. Image subtitles and author-styled tracks may not respond. Check the active track if a file contains multiple external tracks.
 
 ## Controls
-Move near the bottom in fullscreen or press Tab to reveal controls. Enable movement anywhere in Playback settings if preferred. In the window, move the mouse to show controls; they hide after about 2 seconds while playing.
+Move the pointer anywhere over fullscreen video or press Tab to reveal the controls. They hide after about two seconds of inactivity while playing. To restrict reveal to the bottom edge, turn off movement anywhere in Playback settings. The first upgrade from V4 enables movement anywhere once, even if you had selected the old default.
 * Click the picture: play / pause. Double-click: fullscreen.
 * **Press and hold** the left mouse button (or press-and-hold the touchpad click) on the picture: temporary speed boost (default 2×). Release to restore the previous speed. Hidden controls stay hidden while holding.
 * Click anywhere along the seek bar, or drag to preview the time and release to seek. The player stays paused if it was paused. A lost capture cancels the preview.
@@ -71,6 +71,6 @@ Library, history and settings are stored in `%LOCALAPPDATA%\VantaPlayer` (Settin
 * Press-and-hold works with a mouse and with touchpads that report a normal button press when you click and hold. A touchpad "tap-and-hold" or palm-style gesture that Windows does not report as a mouse press cannot be detected.
 * Rotation reloads the video at the current position.
 * Display rules: aspect-ratio and crop presets exist only in Fit mode and cancel each other; choosing another display mode clears them; zoom is unavailable while stretched.
-* If the library file is damaged, Aven sets it aside as `vanta.db.corrupt-<time>` (never deletes it) and starts a fresh one. If it is merely locked, read-only or from a newer VANTA, Aven runs without saving and tells you so; your file is left untouched.
+* If the library file is damaged, Aven sets it aside as `vanta.db.corrupt-<time>` (never deletes it) and starts a fresh one. If it is merely locked, read-only or from a newer version, Aven runs without saving and tells you so; your file is left untouched.
 * Several windows can be opened (each starts its own player); there is no single-instance mode.
-* The installer is not code-signed, so Windows SmartScreen shows a warning the first time.
+* The installer is not code-signed, so Windows SmartScreen may show a warning the first time.

@@ -80,6 +80,38 @@ jobs:
           if (!$app.WaitForExit(100000)) { $app.Kill(); throw "Playback timeout" }
           Get-Content artifacts/logs/playback.txt
           if ((Get-Content artifacts/logs/playback.txt -Tail 1) -ne "PASS") { throw "Playback check failed" }
+      - name: Open a movie with the installed Windows file command
+        shell: pwsh
+        run: |
+          if ($env:RUNNER_ENVIRONMENT -ne 'github-hosted') { throw 'Disposable Windows runner required' }
+          $dir = Join-Path $env:RUNNER_TEMP 'Aven shell test'
+          $setup = Start-Process artifacts/VANTA-Setup.exe -ArgumentList "/VERYSILENT /CURRENTUSER /NORESTART /TASKS=fileassoc /DIR=`"$dir`"" -Wait -PassThru
+          if ($setup.ExitCode) { throw 'Shell test installation failed' }
+          $binary = Join-Path $dir 'VantaPlayer.exe'
+          $command = (Get-Item 'HKCU:\Software\Classes\VantaPlayer.Video\shell\open\command').GetValue('')
+          if ($command -ne ('"{0}" "%1"' -f $binary)) { throw "Incorrect launch command $command" }
+          $clip = Join-Path $env:RUNNER_TEMP 'Aven test movie.mp4'
+          Copy-Item tests/Media/Orbit.mp4 $clip
+          Add-Type -Name Window -Namespace Aven -MemberDefinition '[System.Runtime.InteropServices.DllImport("user32.dll")] public static extern bool IsZoomed(System.IntPtr window);'
+          $player = Start-Process $binary -ArgumentList ('"{0}"' -f $clip) -PassThru
+          try {
+            $watch = [Diagnostics.Stopwatch]::StartNew()
+            do {
+              Start-Sleep -Milliseconds 100
+              $player.Refresh()
+              if ($player.HasExited) { throw 'App exited before opening video' }
+              $maximized = [Aven.Window]::IsZoomed($player.MainWindowHandle)
+            } until ($maximized -or $watch.Elapsed.TotalSeconds -gt 35)
+            if (!$maximized) { throw 'Installed player did not maximize when passed a video' }
+            Write-Host "Installed file command maximized in $($watch.ElapsedMilliseconds) ms"
+          } finally {
+            if (!$player.HasExited) {
+              [void]$player.CloseMainWindow()
+              if (!$player.WaitForExit(45000)) { $player.Kill(); throw 'File command exit timeout' }
+            }
+            $uninstall = Start-Process (Join-Path $dir 'unins000.exe') -ArgumentList '/VERYSILENT /NORESTART' -Wait -PassThru
+            if ($uninstall.ExitCode) { throw 'Shell test uninstall failed' }
+          }
       - name: Calculate checksums
         shell: pwsh
         run: |

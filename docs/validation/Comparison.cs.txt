@@ -1,0 +1,58 @@
+using System.Windows;
+using Microsoft.Extensions.DependencyInjection;
+using VantaPlayer.Desktop.ViewModels;
+using VantaPlayer.Desktop.Services;
+using System.IO;
+using System.Diagnostics;
+namespace VantaPlayer.Desktop;
+public partial class App {
+ async void Benchmark(Window win) {
+ void Log5(string message)=>File.AppendAllText("measure.txt",message+Environment.NewLine);
+ try {
+ var m=Services.GetRequiredService<MediaOpener>();
+ var s=Services.GetRequiredService<SettingsService>();
+ var p=Services.GetRequiredService<PlayerViewModel>();
+ s.Current.ResumePlayback=false;s.Current.AutoPlayNext=false;s.Current.QueueFolderSiblings=false;
+ var proc=Process.GetCurrentProcess();
+ for(int i=0;i<300&&!p.Engine.IsInitialized;i++)await Task.Delay(200);
+ Log5($"engine at {(DateTime.Now-proc.StartTime).TotalMilliseconds:F0}ms");
+ for(int repeat=0;repeat<2;repeat++)
+ foreach(var file in new[]{"1920x1080","3840x2160"}) {
+ var movie=Path.GetFullPath("../bench-"+file+".mp4");
+ var open=Environment.TickCount64;
+ await m.OpenPathsAsync(new[]{movie});win.WindowState=WindowState.Normal;
+ for(int i=0;i<120 && (!p.IsPlaying || p.Engine.CurrentPath!=movie || p.Engine.TimeMs<=0);i++)await Task.Delay(50);
+ long first=Environment.TickCount64-open;
+ await Task.Delay(750);
+ var pos=p.Engine.TimeMs;
+ var cpu=proc.TotalProcessorTime;
+ var begin=Environment.TickCount64;
+ await Task.Delay(5500);
+ proc.Refresh();
+ var elapsed=Environment.TickCount64-begin;
+ double percent=(proc.TotalProcessorTime-cpu).TotalMilliseconds*100/elapsed/Environment.ProcessorCount;
+ Log5($"{file} clock {first}ms {p.State} {pos}->{p.Engine.TimeMs} CPU {percent:F2}% WS {proc.WorkingSet64/1048576} private {proc.PrivateMemorySize64/1048576} MiB");
+ for(int k=0;k<3;k++){
+ p.BeginHold();await Task.Delay(350);
+ var sw=Stopwatch.StartNew();p.EndHold();
+ while(p.Engine.Rate!=1 && sw.ElapsedMilliseconds<1000)await Task.Delay(1);
+ double ack=sw.Elapsed.TotalMilliseconds;
+ long t=p.Engine.TimeMs;
+ while(p.Engine.TimeMs==t && sw.ElapsedMilliseconds<1200)await Task.Delay(5);
+ Log5($"release {ack:F1}ms next clock {sw.ElapsedMilliseconds}ms rate {p.Engine.Rate}");
+ }
+ if(file=="1920x1080"){
+ var preview=new FramePreview();
+ foreach(var sec in new[]{1,4,7,1}){
+ var sw=Stopwatch.StartNew();bool ok=false;
+ await preview.Request(movie,sec*1000,b=>ok=b!=null);
+ Log5($"preview {sec} {sw.Elapsed.TotalMilliseconds:F1}ms {ok}");
+ }
+ preview.Cancel(true);
+ }
+ }
+ p.OpenQueueAndStart(new[]{Path.GetFullPath("../missing-aven-qa.mkv")},0);
+ await Task.Delay(2500);proc.Refresh();Log5($"stopped WS {proc.WorkingSet64/1048576} private {proc.PrivateMemorySize64/1048576}");
+ }catch(Exception ex){Log5(ex.ToString());}finally{win.Close();}
+ }
+}

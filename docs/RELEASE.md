@@ -1,18 +1,18 @@
-## Aven 4 for Windows x64
+# Aven Video Player 5.0 RC1 for Windows x64
 
-Aven is the working name for the next version of VANTA Player. This unsigned personal-use preview includes .NET and VLC.
+Close the previous player and run the **Setup.exe** in this release. Keep the existing installation folder. You can also extract the entire **Portable.zip** to a new folder and run **VantaPlayer.exe**. Both packages include .NET and VLC. Both use your existing local settings and library. The installer is unsigned.
 
-### Upgrade from 3.0
+## What changed
 
-Close VANTA Player. Download the file ending in **Setup.exe**, run it and keep the previous installation location and user scope. No uninstall is needed. The app still uses VantaPlayer.exe and the existing local database. For a portable copy, extract the entire portable ZIP to a fresh folder. Keep the libvlc directory with the executable.
+- Videos open maximized from Home. Double-click to switch to fullscreen and back.
+- Moving the pointer anywhere reveals fullscreen controls. They hide after about two seconds of inactivity. On upgrade this preference switches on once. If you prefer the bottom edge only, turn it off in Playback.
+- Continue Watching shows progress and time, handles long names and flags missing files.
+- Temporary 2× playback restores your prior speed. Timeline images reuse a stopped decoder during scrubbing and release it after inactivity.
+- Settings writes run in order off the interface thread. Text subtitle changes hold the previous picture during a brief renderer reload.
+- The player, shortcuts and installer use the new monochrome Aven Video Player identity.
 
-### Changes
+## Why this is a candidate
 
-- Settings shows one category at a time, even during fast navigation.
-- Hover for timeline frames, adjust the shared seek interval and switch to a mini-player from More.
-- Drop a video together with subtitles. Adjust text size, position, outline and delay in the player.
-- Return to recent media from Home. Progress writes are ordered and more season and episode names are recognized.
+Text styling still takes about a second on the test clips. Styled or image subtitles may ignore these changes. Preview images depend on the source. Short tests showed faster uncached previews, similar memory and no consistent CPU savings. Longer viewing, audio sync, hardware-specific speed recovery, mixed display scaling and Windows 10 still need validation.
 
-### Limits
-
-Windows 11 x64 and hosted Windows checks use short local clips. Windows 10, long 4K playback, mixed DPI, physical touchpads and specific hardware decoders need additional testing. Text styling briefly reloads video and some subtitle formats ignore it. Hover images are approximate and fall back to timestamps. Mini-player uses the same video surface. This is a release candidate under the existing personal-use license.
+See the [validation record](https://github.com/praxavvv-eng/vanta-player/blob/dev/aven-5/DEVELOPMENT_STATUS.md) and [screenshots](https://github.com/praxavvv-eng/vanta-player/tree/dev/aven-5/docs/screenshots). This is a personal-use prerelease.

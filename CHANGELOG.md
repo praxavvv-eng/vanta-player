@@ -1,3 +1,7 @@
+# 5.0.0 RC1
+
+Aven Video Player opens videos maximized, reveals controls on movement anywhere by default and uses the Windows double-click interval. This revision updates populated history, queued writes, rate restoration, thumbnail reuse and subtitle renderer transitions. The existing installation and profile identities are retained.
+
 # 4.0.0 preview
 
 Aven adds timeline images, mini-player, a Home resume shortcut, integrated subtitle appearance controls, and shared keyboard and button seek timing. Fixes category visibility bindings, mixed subtitle drops, progress write races and conflicting reloads. Retains the original installation identity.

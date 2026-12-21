@@ -96,7 +96,6 @@ public sealed class VlcEngine : IDisposable
         var player = new MediaPlayer(lib);
         _libVlc = lib;
         _signature = config.Signature;
-        _unwire = WireEvents(player);
         _queue.Attach(player);
         Log.Info("Playback engine ready (" + lib.Version + ")");
     }
@@ -178,8 +177,7 @@ public sealed class VlcEngine : IDisposable
 
     private void DetachAndTearDownCurrent()
     {
-        _unwire?.Invoke();               // no more events from the old player can reach our subscribers
-        _unwire = null;
+        // Detach invalidates Live() immediately. Only the serial worker touches the subscriptions.
         var oldPlayer = _queue.Detach(); // from now on, queued work for the old player is dropped
         var oldLib = _libVlc;
         var oldEq = _equalizer;
@@ -188,6 +186,9 @@ public sealed class VlcEngine : IDisposable
         if (oldPlayer == null) { try { oldLib?.Dispose(); } catch { } return; }
         _queue.Teardown(oldPlayer, p =>
         {
+            try { _unwire?.Invoke(); }
+            catch (Exception ex) { Log.Warn("Removing old playback handlers failed", ex); }
+            _unwire = null;
             try { p.Stop(); } catch (Exception ex) { Log.Warn("Stopping the old player failed", ex); }
             try { oldEq?.Dispose(); } catch { }
             try { p.Dispose(); } catch (Exception ex) { Log.Warn("Disposing the old player failed", ex); }
@@ -198,9 +199,8 @@ public sealed class VlcEngine : IDisposable
     /// <summary>Subscribes to the player's events; the returned action unsubscribes them again.</summary>
     public int Session => Volatile.Read(ref _openSerial);
     private int _rateSerial;
-    private Action WireEvents(MediaPlayer p)
+    private Action WireEvents(MediaPlayer p, int session)
     {
-        int session = Session;
         bool Live() => session == Session && ReferenceEquals(p, _queue.Current);   // ignore anything from a replaced player
 
         EventHandler<EventArgs> opening = (_, _) => { if (Live()) SetState(PlaybackState.Opening); };
@@ -285,7 +285,7 @@ public sealed class VlcEngine : IDisposable
                 _unwire = null;
                 player.Stop();
                 if (serial != Session || !ReferenceEquals(player, _queue.Current)) return;
-                _unwire = WireEvents(player);
+                _unwire = WireEvents(player, serial);
                 using var media = new Media(lib, path, FromType.FromPath);
                 if (options.SubtitlePercent > 0)
                     media.AddOption(":freetype-rel-fontsize=" + Math.Clamp((int)Math.Round(1600d / options.SubtitlePercent), 4, 40));
@@ -394,6 +394,10 @@ public sealed class VlcEngine : IDisposable
     }
 
     public void NextFrame() => _queue.Post(p => p.NextFrame());
+
+    // A background caption capture must finish before teardown can release the native player.
+    public Task<bool> CaptureCoverAsync(string path, int session) =>
+        _queue.Run(p => session == Session && p.TakeSnapshot(0, path, 1280, 0), false);
 
     public bool Snapshot(string path)
     {

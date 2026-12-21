@@ -1,0 +1,26 @@
+engine at 22534ms
+1920x1080 clock 1109ms Playing 1152->6402 CPU 5.71% WS 620 private 543 MiB
+release 1.0ms next clock 146ms rate 1
+release 0.2ms next clock 135ms rate 1
+release 0.2ms next clock 143ms rate 1
+preview 1 344.2ms True
+preview 4 517.2ms True
+preview 7 259.5ms True
+preview 1 0.0ms True
+3840x2160 clock 859ms Playing 903->6405 CPU 2.15% WS 1041 private 966 MiB
+release 0.4ms next clock 235ms rate 1
+release 0.3ms next clock 145ms rate 1
+release 0.3ms next clock 154ms rate 1
+1920x1080 clock 781ms Playing 1152->6652 CPU 0.62% WS 629 private 550 MiB
+release 0.2ms next clock 242ms rate 1
+release 0.2ms next clock 142ms rate 1
+release 0.3ms next clock 150ms rate 1
+preview 1 369.0ms True
+preview 4 275.2ms True
+preview 7 280.3ms True
+preview 1 0.0ms True
+3840x2160 clock 859ms Playing 1154->6653 CPU 0.36% WS 1055 private 980 MiB
+release 0.2ms next clock 221ms rate 1
+release 0.2ms next clock 147ms rate 1
+release 0.2ms next clock 147ms rate 1
+stopped WS 394 private 296

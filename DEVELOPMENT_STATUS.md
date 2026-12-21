@@ -1,38 +1,36 @@
-# Aven 4 evaluation
+# Aven Video Player 5.0 RC1 validation
 
-## Release candidate 1
+This is a personal-use Windows x64 candidate. Development started from 6f37b15 on both main and dev/aven-4. The V4 installer was built from 7d86c46. The [previous release](https://github.com/praxavvv-eng/vanta-player/releases/tag/v4.0.0-rc.1) remains available.
 
-The [tagged build](https://github.com/praxavvv-eng/vanta-player/actions/runs/50613705705) at `7d86c468a7e07c2516625b2121bbfe93d7583859` passed all 182 tests. A clean hosted user installed RC2 before running the upgrade. The application and portable copy started, dependency hashes matched and uninstall completed. The separate smoke build exercised eight category switches, a persisted setting, the video and SRT open path, mouse seeking, thumbnail generation, mini-player restoration, fullscreen, a real mouse hold and rapid next/previous switching. WPF arrow events left the row hidden. The engine returned to 1.25× on release. All four paused seeks matched the requested times at the 300 ms sample. [Playback log](docs/validation/windows.txt).
+## Local Windows playback comparison
 
-The hosted runner reported playback at the 812 ms observation and 222 MiB working set. This is a polling measurement with the engine already initialized. Compare the [initial subtitles](docs/screenshots/Fullscreen.png) with the [paused frame after resizing](docs/screenshots/Resized.png). This generated SRT was visible without a manual seek.
+Two runs per version, each with two alternating passes through generated 22-second H.264 MP4 clips at 24 fps, using the same machine, automatic decoding and normal window size. Each CPU sample covers 5.5 seconds of playback and is normalized to logical processor count. This compares the V4 source with V5 stabilization builds before the final Home styling changes. See [method and harness](docs/TESTING.md).
 
-## Local measurements
+| Measurement | V4 | V5 |
+| --- | ---: | ---: |
+| Uncached 1080p preview, median of 12 | 339.3 ms | 175.0 ms |
+| Cached preview, 4 hits | <0.1 ms | <0.1 ms |
+| Mean CPU at 1080p, 4 samples | 3.14% | 3.74% |
+| Mean CPU at 4K, 4 samples | 1.26% | 2.00% |
+| 1080p working set / private, MiB | 620–629 / 537–550 | 599–620 / 522–542 |
+| 4K working set / private, MiB | 1041–1058 / 966–980 | 1014–1055 / 938–980 |
+| After stopping via unavailable item, MiB | 394–404 / 296–300 | 392–402 / 294–305 |
+| Native 2× to 1× acknowledgement, median of 24 | 0.2 ms | 0.2 ms |
+| Next clock change after release, median | 146.5 ms | 149 ms |
+| First observed engine initialization on rebuild | 22.53 s | 22.59 s |
 
-Three alternating passes on Windows 11 used silent 12-second H.264 clips at 24 fps with external ASS, with resume and automatic advance off. Each working set was sampled after about 6 seconds of playback. CPU is process CPU time divided by elapsed time and logical processor count. [Probe observations](docs/validation/resolutions.txt).
+Uncached previews were 48% faster by median. CPU use was higher in these short samples, particularly at 4K. Memory ranges overlapped and no sustained leak test was performed. Startup varies with caches. Another V5 launch observed the engine at 2.76 seconds. These times include instrumentation and initialization. The native clock and rate acknowledgement alone cannot establish when a new picture appeared or whether audio remained synchronized.
 
-| Clip | First positive clock sample | Working set | CPU |
-| --- | --- | --- | --- |
-| 1080p | 500–641 ms | 614–628 MiB | 0.71–2.82% |
-| 4K | 500–516 ms | 1053–1068 MiB | 1.18–1.94% |
+Raw runs for [V4](docs/validation/v4-comparison.txt), [V4 repeat](docs/validation/v4-repeat.txt), [V5](docs/validation/v5-comparison.txt) and [V5 repeat](docs/validation/v5-repeat.txt).
 
-After stopping, memory fell to 399 MiB. These short runs do not establish long-term stability or hardware acceleration. The native clock is distinct from the first visible frame. Local probes used an isolated profile, SDK 10.0.400 and test startup code. The tagged Windows workflow used 10.0.405.
+## Windows checks
 
-## Earlier V4 checks
+[Windows integration run](https://github.com/praxavvv-eng/vanta-player/actions/runs/50727462098) used a generated 30-second movie and real pointer input. An early single-pixel startup probe could mistake the loading screen for video and was discarded. The revised test checks distinct colors at two locations on the generated gradient. All six reveal probes reached at least 90% opacity in 9–32 ms on the hosted desktop. A real 2× hold restored 1.25× in 0.7 ms and a sampled pixel changed within 54 ms. This runner can have Windows animations disabled. Eight category switches verified the selected and visible page. Their input cycles include deliberate pointer delays and cannot measure pure rendering latency.
 
-The [first Windows run](https://github.com/praxavvv-eng/vanta-player/actions/runs/50612987770) passed 182 automated tests and verified installation over RC2, installed and portable startup, removal, all six settings categories with mouse input, persistence readback, native click and drag, thumbnail creation, mini-player restore, fullscreen shortcuts, caption refresh and speed restoration. Playback was observed at 812 ms from open with 400 ms polling and a 238 MiB working set. This is a single runner observation after engine initialization.
+Paused and playing text refresh took 920 and 984 ms with no blank center sample in 42 observations. Shorter flashes between samples remain possible. Separate local tests with dual-audio MKV, HEVC, embedded tracks and external SRT preserved the selected track IDs and paused position at six seconds. After serializing frame capture with player teardown, the four local refreshes took 864–1002 ms. [Local results](docs/validation/captions.txt) record the last toast text even after it has faded. Active preview checks use actual pointer movement over the rail after changing text size.
 
-An [isolated Windows 11 probe](docs/validation/settings-before-after.txt) reproduced V3 leaving Audio, Appearance and Playback visible simultaneously. Aven showed only the requested page. A [generated dual-audio MKV test](docs/validation/dual-audio.txt) selected audio 2 and subtitle 3, retained both at 12400 ms paused across three quick style requests and returned from Settings paused. The next process read a 17-second seek interval and resumed near the saved position. A first local native initialization took 22.7 seconds. A warm run took 326 ms. No comparative performance claim.
+The Windows job builds the production installer and portable archive before compiling the integration harness. It validates clean installation, V4 upgrade, shortcut target, executable metadata, icon presence, Open With registration, bundled files, launch and uninstall. The V4 upgrade test uses a disposable account. Back up valuable local data before testing a candidate.
 
-Aven is provisional. An [Android browser](https://play.google.com/store/apps/details?id=dev.furina.aven) advertises a built-in aven player. The repository, executable, installer identity and profile location remain unchanged. Further name and plugin licensing review is pending.
+## Remaining checks
 
-Untested areas include long 4K sessions, Windows 10, real touchpads, mixed DPI, HDR, GPU load, dropped frames and AV sync. Size controls depend on the text renderer. Styling briefly interrupts decoding.
-
-# 3.0 evaluation notes
-
-RC2 local integration on Windows 11 x64 used a generated 30-second movie. Paused seek readbacks were 3000, 15000, 27000 and 6000 ms. A subtitle reload retained 6000 ms, pause and track IDs 1 and 4. WPF Right twice showed +10s and Left moved back while opacity stayed zero. Temporary rate was 2 and returned to 1.25. Tests invoked hold and scrub logic directly. Native time was sampled 300 ms after each request. This is a readback check, not a measurement of the first visible frame. The warm RC2 probe logged 287 ms from loading LibVLC to the engine ready event.
-
-The first observed engine initialization took 17 seconds and a later warm one took 0.48 seconds, from local logs. This comparison measures cache state, not a version improvement. Standalone Direct3D thumbnail warnings in earlier testing were not seen in the WPF app log. Cause remains unconfirmed. No universal GPU, memory or dropped-frame claims.
-
-[Tagged RC2 Windows run](https://github.com/praxavvv-eng/vanta-player/actions/runs/50482885846) passed 177 tests and the playback check. Compare the [initial SRT](docs/screenshots/Fullscreen.png) with the [larger SRT after seeking](docs/screenshots/Jump.png). The line was absent just after reloading while paused and at the first sample after resuming. It was visible at the new size after the next seek. Image and styled subtitles may ignore this setting.
-
-Remaining checks include physical dragging, touchpad holds, mixed DPI, multi-monitor fullscreen, long sessions and upgrades over existing data. See the Actions results for the exact release commit. The default branch is separate until approved.
+Two-hour viewing and memory growth, GPU utilization, dropped frames, sustained A/V sync, sleep/wake, Alt+Tab and touchpad combinations, Windows 10, mixed DPI and multiple displays, real personal libraries and all styled or bitmap subtitle formats still require coverage. No claim of universal flash-free playback or lower power use is made. See the [physical PC checklist](docs/TESTING.md).

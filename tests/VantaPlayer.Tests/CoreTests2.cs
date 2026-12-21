@@ -267,12 +267,12 @@ public class SerialWorkerTests
     }
 
     [Fact]
-    public void Run_Returns_Result_And_Propagates_Exceptions()
+    public async Task Run_Returns_Result_And_Propagates_Exceptions()
     {
         using var w = new SerialWorker("t");
-        Assert.Equal(42, w.Run(() => 42).Result);
+        Assert.Equal(42, await w.Run(() => 42).WaitAsync(TimeSpan.FromSeconds(5)));
         var t = w.Run<int>(() => throw new InvalidOperationException("x"));
-        Assert.Throws<AggregateException>(() => t.Wait(TimeSpan.FromSeconds(5)));
+        await Assert.ThrowsAsync<InvalidOperationException>(() => t.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact]
@@ -339,22 +339,22 @@ public class PlayerCommandQueueTests
     }
 
     [Fact]
-    public void No_Player_Means_Nothing_Is_Queued()
+    public async Task No_Player_Means_Nothing_Is_Queued()
     {
         using var q = new PlayerCommandQueue<FakePlayer>("t");
         Assert.False(q.Post(_ => { }));
-        Assert.Equal(7, q.Run(_ => 1, 7).Result);
+        Assert.Equal(7, await q.Run(_ => 1, 7));
     }
 
     [Fact]
-    public void Run_Returns_Fallback_When_Player_Was_Replaced_Before_It_Executed()
+    public async Task Run_Returns_Fallback_When_Player_Was_Replaced_Before_It_Executed()
     {
         using var q = new PlayerCommandQueue<FakePlayer>("t");
         q.Attach(new FakePlayer());
         q.Post(_ => Thread.Sleep(80));                      // keeps the worker busy
         var result = q.Run(_ => 1, -1);                     // waits behind the slow operation
         q.Detach();
-        Assert.Equal(-1, result.Result);
+        Assert.Equal(-1, await result.WaitAsync(TimeSpan.FromSeconds(5)));
     }
 
     [Fact]

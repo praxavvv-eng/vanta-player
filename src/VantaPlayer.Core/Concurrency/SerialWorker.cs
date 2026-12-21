@@ -112,7 +112,7 @@ public sealed class PlayerCommandQueue<TPlayer> : IDisposable where TPlayer : cl
         int generation = Volatile.Read(ref _generation);
         return _worker.Post(() =>
         {
-            if (generation != Volatile.Read(ref _generation)) return;   // the player was replaced in the meantime
+            if (generation != Volatile.Read(ref _generation) || !ReferenceEquals(player, Current)) return;   // the player was replaced in the meantime
             operation(player);
         });
     }
@@ -123,7 +123,7 @@ public sealed class PlayerCommandQueue<TPlayer> : IDisposable where TPlayer : cl
         var player = Current;
         if (player == null) return Task.FromResult(fallback);
         int generation = Volatile.Read(ref _generation);
-        return _worker.Run(() => generation != Volatile.Read(ref _generation) ? fallback : operation(player));
+        return _worker.Run(() => generation != Volatile.Read(ref _generation) || !ReferenceEquals(player, Current) ? fallback : operation(player));
     }
 
     /// <summary>Queues cleanup of a detached player after every operation already queued for it.</summary>

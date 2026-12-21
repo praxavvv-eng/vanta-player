@@ -48,12 +48,16 @@ public partial class MainWindow : Window, IWindowHost
         Height = Math.Min(Height, SystemParameters.WorkArea.Height);
         DataContext = vm;
         _windowService.Attach(this);
+        Loaded += (_, _) => FitWorkArea();
 
         MinButton.Click += (_, _) => WindowState = WindowState.Minimized;
         MaxButton.Click += (_, _) => ToggleMaximize();
         CloseButton.Click += (_, _) => Close();
 
-        StateChanged += (_, _) => UpdateMaximizeIcon();
+        StateChanged += (_, _) => { UpdateMaximizeIcon(); FitWorkArea(); };
+        SizeChanged += (_, _) => FitWorkArea();
+        LocationChanged += (_, _) => FitWorkArea();
+        DpiChanged += (_, _) => Dispatcher.InvokeAsync(FitWorkArea);
         vm.PropertyChanged += OnMainVmChanged;
         dialogs.PropertyChanged += OnDialogsChanged;
 
@@ -74,6 +78,29 @@ public partial class MainWindow : Window, IWindowHost
     {
         if (e.PropertyName == nameof(MainViewModel.ShowTitleBar) && !_isFullscreen)
             _chrome.CaptionHeight = _vm.ShowTitleBar ? 44 : 0;
+    }
+
+    // A maximized WindowChrome client can extend under the invisible resize frame.
+    // Keep the separate native video and overlay HWNDs inside this monitor's work area.
+    private void FitWorkArea()
+    {
+        if (Root == null || !IsLoaded) return;
+        var margin = new Thickness();
+        if (!_isFullscreen && WindowState == WindowState.Maximized && ActualWidth > 0 && ActualHeight > 0)
+        {
+            var monitor = MonitorFromWindow(new WindowInteropHelper(this).Handle, MONITOR_DEFAULTTONEAREST);
+            var info = new MONITORINFO { cbSize = Marshal.SizeOf<MONITORINFO>() };
+            if (GetMonitorInfo(monitor, ref info))
+            {
+                var work = info.rcWork;
+                var start = PointFromScreen(new Point(work.left, work.top));
+                var end = PointFromScreen(new Point(work.right, work.bottom));
+                if (end.X > 0 && end.Y > 0 && start.X < ActualWidth && start.Y < ActualHeight)
+                    margin = new Thickness(Math.Max(0, start.X), Math.Max(0, start.Y),
+                        Math.Max(0, ActualWidth - end.X), Math.Max(0, ActualHeight - end.Y));
+            }
+        }
+        if (Root.Margin != margin) Root.Margin = margin;
     }
 
     private void UpdateMaximizeIcon()

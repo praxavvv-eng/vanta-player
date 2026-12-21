@@ -72,9 +72,9 @@ public partial class App {
  await Task.Delay(55);
  }
  [DllImport("gdi32.dll")] static extern uint GetPixel(IntPtr dc,int x,int y);
- static uint Pixel(FrameworkElement element)
+ static uint Pixel(FrameworkElement element,double fx=.45,double fy=.45)
  {
- var pt=element.PointToScreen(new Point(element.ActualWidth*.45,element.ActualHeight*.45));
+ var pt=element.PointToScreen(new Point(element.ActualWidth*fx,element.ActualHeight*fy));
  int x=(int)pt.X,y=(int)pt.Y;
  if(!Mine(WindowFromPoint(((long)y<<32)|(uint)x)))return 0;
  var dc=GetDC(IntPtr.Zero);
@@ -133,9 +133,21 @@ public partial class App {
  Require(win.WindowState==WindowState.Maximized,"Maximized open");
  var surface=(FrameworkElement)FindPlayer(win)!.FindName("Overlay");
  bool Colored(uint pixel)=>pixel>0x040404 && pixel<0xfafafa;
- for(int i=0;i<160&&!Colored(Pixel(surface));i++)await Task.Delay(25);
- Require(Colored(Pixel(surface)),"Missing video pixels");
+ bool VideoVisible(){
+ // The generated gradient has distinct colors across the picture. Reject gray startup chrome.
+ static bool Tint(uint pixel) {
+ int r=(int)(pixel&255),g=(int)(pixel>>8&255),b=(int)(pixel>>16&255);
+ return Math.Max(r,Math.Max(g,b))-Math.Min(r,Math.Min(g,b))>12;
+ }
+ var a=Pixel(surface,.33,.32);var b=Pixel(surface,.62,.63);
+ return Tint(a)&&Tint(b)&&a!=b;
+ }
+ for(int i=0;i<160&&!VideoVisible();i++)await Task.Delay(25);
+ Require(VideoVisible(),"Missing video pixels");
  Note($"first colored sample {Environment.TickCount64-started}ms");
+ var edge=surface.PointToScreen(new Point(surface.ActualWidth,surface.ActualHeight));
+ Note($"maximized video extent {edge} work area {SystemParameters.WorkArea}");
+ Require(edge.Y<=SystemParameters.WorkArea.Bottom+1 && edge.X<=SystemParameters.WorkArea.Right+1,"Video crossed taskbar");
  Capture(surface,"Maximized");
  Note($"playing observed {Environment.TickCount64-started}ms working set {Environment.WorkingSet/1048576}MiB");
  await Task.Delay(800);
@@ -196,6 +208,7 @@ public partial class App {
  }
  await resize;
  Note($"subtitle transition {watch.ElapsedMilliseconds}ms samples {samples} blank {blank}");
+ Require(samples>0 && blank==0,"Blank frame during caption change");
  }
  await Resize(50);await Task.Delay(350);
  Require(!p.IsPlaying && Math.Abs(p.Engine.TimeMs-6000)<500 && p.Engine.CurrentSubtitleId>=0,"Caption reload");

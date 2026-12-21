@@ -882,7 +882,7 @@ public sealed class PlayerViewModel : ViewModelBase, IDisposable
         {
             try
             {
-                if (_engine.Session != session || !_engine.Snapshot(file)) return null;
+                if (!await _engine.CaptureCoverAsync(file, session)) return null;
                 for (int i = 0; i < 24 && session == _engine.Session; i++)
                 {
                     if (File.Exists(file))
